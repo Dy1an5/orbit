@@ -4,11 +4,10 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { BlurView } from 'expo-blur';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { type RefObject, useContext, useRef } from 'react';
+import { type RefObject, useContext } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from '@/components/AppText';
-import type { SelectorAnchor } from '@/components/SelectionSheet';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
@@ -17,10 +16,6 @@ type TabIconName = 'dynamic' | 'favorites' | 'watchLater';
 type Props = BottomTabBarProps & {
     blurTarget: RefObject<View | null>;
     onSearchPress: () => void;
-    onTabSelectorRequest: (
-        routeName: string,
-        anchor: SelectorAnchor | null,
-    ) => void;
 };
 
 const TAB_BAR_HEIGHT = 64;
@@ -82,10 +77,8 @@ export default function FloatingTabBar({
     state,
     blurTarget,
     onSearchPress,
-    onTabSelectorRequest,
 }: Props) {
     const onHeightChange = useContext(BottomTabBarHeightCallbackContext);
-    const tabItemRefs = useRef<Record<string, View | null>>({});
 
     return (
         <View
@@ -135,38 +128,13 @@ export default function FloatingTabBar({
                                 }
                             };
 
-                            const handleLongPress = () => {
-                                if (!isFocused) {
-                                    navigation.navigate(route.name);
-                                    return;
-                                }
-
-                                const tabItem = tabItemRefs.current[route.key];
-
-                                if (!tabItem) {
-                                    onTabSelectorRequest(route.name, null);
-                                    return;
-                                }
-
-                                tabItem.measureInWindow((x, _y, width) => {
-                                    onTabSelectorRequest(route.name, {
-                                        x,
-                                        width,
-                                    });
-                                });
-                            };
-
                             return (
                                 <Pressable
                                     accessibilityLabel={options.tabBarAccessibilityLabel}
                                     accessibilityRole='tab'
                                     accessibilityState={{ selected: isFocused }}
                                     key={route.key}
-                                    onLongPress={handleLongPress}
                                     onPress={handlePress}
-                                    ref={(node) => {
-                                        tabItemRefs.current[route.key] = node;
-                                    }}
                                     style={({ pressed }) => [
                                         styles.tabItem,
                                         isFocused && styles.tabItemSelected,

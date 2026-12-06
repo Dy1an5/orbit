@@ -348,12 +348,20 @@ export default function VideoDetailPage({ target }: Props) {
         playerHeight,
     ]);
 
-    const playerAnimatedStyle = useAnimatedStyle(() => ({
-        height: playerHeight - Math.min(
-            headerScrollOffset.value,
-            collapseDistance,
-        ),
-    }), [collapseDistance, playerHeight]);
+    // 高度始终由这个动画样式给出. 全屏时如果把它从 style 数组里移除,
+    // Reanimated 写在原生视图上的高度不会回退, 退出再进入会停在竖屏高度.
+    const playerAnimatedStyle = useAnimatedStyle(() => {
+        if (fullscreenValue.value) {
+            return { height: windowHeight };
+        }
+
+        return {
+            height: playerHeight - Math.min(
+                headerScrollOffset.value,
+                collapseDistance,
+            ),
+        };
+    }, [collapseDistance, playerHeight, windowHeight]);
 
     const detailTabsAnimatedStyle = useAnimatedStyle(() => ({
         top: playerHeight - Math.min(
@@ -468,7 +476,7 @@ export default function VideoDetailPage({ target }: Props) {
             <Animated.View
                 style={[
                     styles.playerContainer,
-                    !isPlayerFullscreen && playerAnimatedStyle,
+                    playerAnimatedStyle,
                     isPlayerFullscreen && styles.playerContainerFullscreen,
                 ]}
             >

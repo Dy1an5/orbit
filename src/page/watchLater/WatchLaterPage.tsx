@@ -13,11 +13,8 @@ import AppButton from '@/components/AppButton';
 import AppLoadingIndicator from '@/components/AppLoadingIndicator';
 import AppRefreshControl from '@/components/AppRefreshControl';
 import AppText from '@/components/AppText';
-import SelectionHeader from '@/components/SelectionHeader';
-import SelectionSheet, {
-    type SelectorAnchor,
-} from '@/components/SelectionSheet';
 import VideoListCard from '@/components/VideoListCard';
+import VideoListSortToolbar from '@/components/VideoListSortToolbar';
 import {
     fetchWatchLaterVideoPage,
     WatchLaterRequestError,
@@ -35,8 +32,6 @@ import { isRequestCancelled } from '@/tool/requestCancellation';
 type Props = {
     onVideoPress: (target: VideoPlaybackTarget) => void;
     refreshRequestId: number;
-    selectorRequestId: number;
-    selectorAnchor: SelectorAnchor | null;
 };
 
 const getErrorMessage = createGetErrorMessage(
@@ -61,12 +56,9 @@ function getWatchLaterVideoKey(video: WatchLaterVideo): string {
 export default function WatchLaterPage({
     onVideoPress,
     refreshRequestId,
-    selectorRequestId,
-    selectorAnchor,
 }: Props) {
     const bottomTabBarHeight = useBottomTabBarHeight();
     const [videos, setVideos] = useState<WatchLaterVideo[]>([]);
-    const [isSelectorVisible, setIsSelectorVisible] = useState(false);
     const [ascending, setAscending] = useState(false);
     const [currentPage, setCurrentPage] = useState(0);
     const [totalCount, setTotalCount] = useState(0);
@@ -80,7 +72,6 @@ export default function WatchLaterPage({
         useRef<AbortController | null>(null);
     const isRefreshingRef = useRef(false);
     const handledRefreshRequestIdRef = useRef(refreshRequestId);
-    const handledSelectorRequestIdRef = useRef(selectorRequestId);
     const listRef = useRef<FlatList<WatchLaterVideo> | null>(null);
 
     const loadVideoPage = useCallback(async (
@@ -187,18 +178,6 @@ export default function WatchLaterPage({
     }, [refreshRequestId, refreshWatchLater]);
 
     useEffect(() => {
-        if (
-            selectorRequestId === 0 ||
-            handledSelectorRequestIdRef.current === selectorRequestId
-        ) {
-            return;
-        }
-
-        handledSelectorRequestIdRef.current = selectorRequestId;
-        setIsSelectorVisible(true);
-    }, [selectorRequestId]);
-
-    useEffect(() => {
         void loadVideoPage(1, false);
 
         return () => {
@@ -239,42 +218,20 @@ export default function WatchLaterPage({
         />
     ), [onVideoPress]);
 
-    const sortLabel = ascending ? '最早添加' : '最近添加';
-    const header = (
-        <>
-            <SelectionHeader
-                accessibilityLabel='选择稍后再看排序'
-                label={`稍后再看 · ${sortLabel}`}
-                onPress={() => setIsSelectorVisible(true)}
-            />
-
-            <SelectionSheet
-                anchor={selectorAnchor}
-                onClose={() => setIsSelectorVisible(false)}
-                onSelect={selectSort}
-                options={[
-                    {
-                        value: false,
-                        label: '最近添加',
-                        accessibilityLabel: '最近添加优先',
-                    },
-                    {
-                        value: true,
-                        label: '最早添加',
-                        accessibilityLabel: '最早添加优先',
-                    },
-                ]}
-                selectedValue={ascending}
-                title={totalCount > 0 ? `稍后再看(共${totalCount}个)` : '稍后再看'}
-                visible={isSelectorVisible}
-            />
-        </>
+    const toolbar = (
+        <VideoListSortToolbar
+            ascending={ascending}
+            ascendingLabel='最早添加'
+            descendingLabel='最近添加'
+            onSortChange={selectSort}
+            title={`稍后再看(${totalCount})`}
+        />
     );
 
     if (isLoading && videos.length === 0) {
         return (
             <View style={styles.page}>
-                {header}
+                {toolbar}
                 <View style={styles.centered}>
                     <ActivityIndicator color={colors.accentForeground} size='large' />
                     <AppText color={colors.secondaryText} style={styles.statusText} variant='bodySmall'>
@@ -288,7 +245,7 @@ export default function WatchLaterPage({
     if (errorMessage && videos.length === 0) {
         return (
             <View style={styles.page}>
-                {header}
+                {toolbar}
                 <View style={styles.centered}>
                     <AppText color={colors.alertText} style={styles.errorText} variant='bodySmall'>{errorMessage}</AppText>
                     <AppButton
@@ -303,7 +260,7 @@ export default function WatchLaterPage({
 
     return (
         <View style={styles.page}>
-            {header}
+            {toolbar}
             <FlatList
                 ref={listRef}
                 data={videos}

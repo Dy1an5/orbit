@@ -13,10 +13,7 @@ import AppButton from '@/components/AppButton';
 import AppLoadingIndicator from '@/components/AppLoadingIndicator';
 import AppRefreshControl from '@/components/AppRefreshControl';
 import AppText from '@/components/AppText';
-import SelectionHeader from '@/components/SelectionHeader';
-import SelectionSheet, {
-    type SelectorAnchor,
-} from '@/components/SelectionSheet';
+import SelectionBar from '@/components/SelectionBar';
 import VideoListCard from '@/components/VideoListCard';
 import FollowedCollectionsPage from '@/page/favorites/FollowedCollectionsPage';
 import type { FollowedCollection } from '@/page/favorites/fetchFollowedCollections';
@@ -40,8 +37,6 @@ type Props = {
     onCollectionPress: (collection: FollowedCollection) => void;
     onVideoPress: (target: VideoPlaybackTarget) => void;
     refreshRequestId: number;
-    selectorRequestId: number;
-    selectorAnchor: SelectorAnchor | null;
 };
 
 type VideoRequestMode = 'initial' | 'refresh' | 'more';
@@ -71,12 +66,9 @@ export default function FavoriteFoldersPage({
     onCollectionPress,
     onVideoPress,
     refreshRequestId,
-    selectorRequestId,
-    selectorAnchor,
 }: Props) {
     const bottomTabBarHeight = useBottomTabBarHeight();
     const [folders, setFolders] = useState<FavoriteFolder[]>([]);
-    const [isSelectorVisible, setIsSelectorVisible] = useState(false);
     const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
     const [selectedOptionValue, setSelectedOptionValue] =
         useState<string | null>(null);
@@ -99,7 +91,6 @@ export default function FavoriteFoldersPage({
     const selectedOptionValueRef = useRef<string | null>(null);
     const isRefreshingRef = useRef(false);
     const handledRefreshRequestIdRef = useRef(refreshRequestId);
-    const handledSelectorRequestIdRef = useRef(selectorRequestId);
     const listRef = useRef<FlatList<FavoriteVideo> | null>(null);
     const foldersControllerRef = useRef<AbortController | null>(null);
     const videosControllerRef = useRef<AbortController | null>(null);
@@ -339,18 +330,6 @@ export default function FavoriteFoldersPage({
     }, [refreshFavorites, refreshRequestId]);
 
     useEffect(() => {
-        if (
-            selectorRequestId === 0 ||
-            handledSelectorRequestIdRef.current === selectorRequestId
-        ) {
-            return;
-        }
-
-        handledSelectorRequestIdRef.current = selectorRequestId;
-        setIsSelectorVisible(true);
-    }, [selectorRequestId]);
-
-    useEffect(() => {
         void initializeFavorites();
 
         return () => {
@@ -366,11 +345,6 @@ export default function FavoriteFoldersPage({
     ) ?? null;
     const isCollectionsSelected =
         selectedOptionValue === COLLECTIONS_OPTION_VALUE;
-    const selectedOptionLabel = isCollectionsSelected
-        ? '合集'
-        : selectedFolder
-            ? `${selectedFolder.title}(${selectedFolder.mediaCount})`
-            : '收藏夹';
 
     const renderFavoriteVideo = useCallback(({
         item,
@@ -489,14 +463,7 @@ export default function FavoriteFoldersPage({
 
     return (
         <View style={styles.page}>
-            <SelectionHeader
-                accessibilityLabel='选择收藏夹或合集'
-                label={selectedOptionLabel}
-                onPress={() => setIsSelectorVisible(true)}
-            />
-
-            <SelectionSheet
-                anchor={selectorAnchor}
+            <SelectionBar
                 errorMessage={
                     isCollectionsSelected || folders.length === 0
                         ? null
@@ -507,7 +474,6 @@ export default function FavoriteFoldersPage({
                     isFoldersLoading &&
                     !isRefreshing
                 }
-                onClose={() => setIsSelectorVisible(false)}
                 onRetry={() => void refreshFavorites()}
                 onSelect={(optionValue) => {
                     if (optionValue === COLLECTIONS_OPTION_VALUE) {
@@ -534,8 +500,6 @@ export default function FavoriteFoldersPage({
                     })),
                 ]}
                 selectedValue={selectedOptionValue}
-                title='选择收藏夹'
-                visible={isSelectorVisible}
             />
 
             <View style={[

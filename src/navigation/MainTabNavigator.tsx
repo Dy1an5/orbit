@@ -14,7 +14,6 @@ import { BlurTargetView } from 'expo-blur';
 import {
     createContext,
     type RefObject,
-    useCallback,
     useContext,
     useEffect,
     useMemo,
@@ -23,7 +22,6 @@ import {
 } from 'react';
 import { StyleSheet, type View } from 'react-native';
 
-import type { SelectorAnchor } from '@/components/SelectionSheet';
 import FloatingTabBar from '@/navigation/FloatingTabBar';
 import FavoriteFoldersPage from '@/page/favorites/FavoriteFoldersPage';
 import FollowedCollectionDetailPage from '@/page/favorites/FollowedCollectionDetailPage';
@@ -57,8 +55,6 @@ type BlurTargets = Record<keyof MainTabParamList, RefObject<View | null>>;
 
 type TabPageProps = {
     refreshRequestId: number;
-    selectorRequestId: number;
-    selectorAnchor: SelectorAnchor | null;
 };
 
 type FavoritesStackParamList = {
@@ -85,20 +81,6 @@ const FavoritesStack = createNativeStackNavigator<FavoritesStackParamList>();
 const WatchLaterStack = createNativeStackNavigator<WatchLaterStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const BlurTargetsContext = createContext<BlurTargets | null>(null);
-const TabSelectorRequestContext =
-    createContext<TabSelectorRequest | null>(null);
-
-type TabSelectorRequest = {
-    id: number;
-    routeName: string;
-    anchor: SelectorAnchor | null;
-};
-
-function useTabSelectorRequest(routeName: string) {
-    const request = useContext(TabSelectorRequestContext);
-
-    return request?.routeName === routeName ? request : null;
-}
 
 function useBlurTarget(tabName: keyof MainTabParamList) {
     const blurTargets = useContext(BlurTargetsContext);
@@ -127,8 +109,6 @@ function useTabRefreshRequest(
 function HomeScreen({
     navigation,
     refreshRequestId,
-    selectorRequestId,
-    selectorAnchor,
 }: NativeStackScreenProps<HomeStackParamList, 'Home'> & TabPageProps) {
     return (
         <FollowingPage
@@ -139,8 +119,6 @@ function HomeScreen({
                 navigation.navigate('VideoDetail', { target });
             }}
             refreshRequestId={refreshRequestId}
-            selectorAnchor={selectorAnchor}
-            selectorRequestId={selectorRequestId}
         />
     );
 }
@@ -170,7 +148,6 @@ function HomeNavigator({
 }: BottomTabScreenProps<MainTabParamList, 'HomeTab'>) {
     const blurTarget = useBlurTarget('HomeTab');
     const refreshRequestId = useTabRefreshRequest(navigation);
-    const selectorRequest = useTabSelectorRequest('HomeTab');
 
     return (
         <BlurTargetView ref={blurTarget} style={styles.blurTarget}>
@@ -180,8 +157,6 @@ function HomeNavigator({
                         <HomeScreen
                             {...props}
                             refreshRequestId={refreshRequestId}
-                            selectorAnchor={selectorRequest?.anchor ?? null}
-                            selectorRequestId={selectorRequest?.id ?? 0}
                         />
                     )}
                 </HomeStack.Screen>
@@ -199,8 +174,6 @@ function HomeNavigator({
 function FavoritesHomeScreen({
     navigation,
     refreshRequestId,
-    selectorRequestId,
-    selectorAnchor,
 }: NativeStackScreenProps<FavoritesStackParamList, 'FavoritesHome'> & TabPageProps) {
     return (
         <FavoriteFoldersPage
@@ -209,8 +182,6 @@ function FavoritesHomeScreen({
             }}
             onVideoPress={(target) => navigation.navigate('VideoDetail', { target })}
             refreshRequestId={refreshRequestId}
-            selectorAnchor={selectorAnchor}
-            selectorRequestId={selectorRequestId}
         />
     );
 }
@@ -243,7 +214,6 @@ function FavoritesNavigator({
 }: BottomTabScreenProps<MainTabParamList, 'FavoritesTab'>) {
     const blurTarget = useBlurTarget('FavoritesTab');
     const refreshRequestId = useTabRefreshRequest(navigation);
-    const selectorRequest = useTabSelectorRequest('FavoritesTab');
 
     return (
         <BlurTargetView ref={blurTarget} style={styles.blurTarget}>
@@ -253,8 +223,6 @@ function FavoritesNavigator({
                         <FavoritesHomeScreen
                             {...props}
                             refreshRequestId={refreshRequestId}
-                            selectorAnchor={selectorRequest?.anchor ?? null}
-                            selectorRequestId={selectorRequest?.id ?? 0}
                         />
                     )}
                 </FavoritesStack.Screen>
@@ -272,8 +240,6 @@ function FavoritesNavigator({
 function WatchLaterListScreen({
     navigation,
     refreshRequestId,
-    selectorRequestId,
-    selectorAnchor,
 }: NativeStackScreenProps<WatchLaterStackParamList, 'WatchLaterList'> & TabPageProps) {
     return (
         <WatchLaterPage
@@ -281,8 +247,6 @@ function WatchLaterListScreen({
                 navigation.navigate('VideoDetail', { target });
             }}
             refreshRequestId={refreshRequestId}
-            selectorAnchor={selectorAnchor}
-            selectorRequestId={selectorRequestId}
         />
     );
 }
@@ -302,7 +266,6 @@ function WatchLaterNavigator({
 }: BottomTabScreenProps<MainTabParamList, 'WatchLaterTab'>) {
     const blurTarget = useBlurTarget('WatchLaterTab');
     const refreshRequestId = useTabRefreshRequest(navigation);
-    const selectorRequest = useTabSelectorRequest('WatchLaterTab');
 
     return (
         <BlurTargetView ref={blurTarget} style={styles.blurTarget}>
@@ -312,8 +275,6 @@ function WatchLaterNavigator({
                         <WatchLaterListScreen
                             {...props}
                             refreshRequestId={refreshRequestId}
-                            selectorAnchor={selectorRequest?.anchor ?? null}
-                            selectorRequestId={selectorRequest?.id ?? 0}
                         />
                     )}
                 </WatchLaterStack.Screen>
@@ -331,80 +292,65 @@ export default function MainTabNavigator() {
     const homeBlurTarget = useRef<View | null>(null);
     const favoritesBlurTarget = useRef<View | null>(null);
     const watchLaterBlurTarget = useRef<View | null>(null);
-    const [tabSelectorRequest, setTabSelectorRequest] =
-        useState<TabSelectorRequest | null>(null);
     const blurTargets = useMemo<BlurTargets>(() => ({
         HomeTab: homeBlurTarget,
         FavoritesTab: favoritesBlurTarget,
         WatchLaterTab: watchLaterBlurTarget,
     }), []);
-    const handleTabSelectorRequest = useCallback((
-        routeName: string,
-        anchor: SelectorAnchor | null,
-    ) => {
-        setTabSelectorRequest((currentRequest) => ({
-            id: (currentRequest?.id ?? 0) + 1,
-            routeName,
-            anchor,
-        }));
-    }, []);
 
     return (
         <BlurTargetsContext.Provider value={blurTargets}>
-            <TabSelectorRequestContext.Provider value={tabSelectorRequest}>
-                <Tab.Navigator
-                    tabBar={(props) => {
-                        const activeRoute = props.state.routes[props.state.index];
-                        const nestedRouteName = getFocusedRouteNameFromRoute(activeRoute);
+            <Tab.Navigator
+                tabBar={(props) => {
+                    const activeRoute = props.state.routes[props.state.index];
+                    const nestedRouteName = getFocusedRouteNameFromRoute(activeRoute);
 
-                        if (
-                            nestedRouteName === 'CollectionDetail' ||
-                            nestedRouteName === 'DynamicDetail' ||
-                            nestedRouteName === 'Search' ||
-                            nestedRouteName === 'VideoDetail'
-                        ) {
-                            return null;
-                        }
+                    if (
+                        nestedRouteName === 'CollectionDetail' ||
+                        nestedRouteName === 'DynamicDetail' ||
+                        nestedRouteName === 'Search' ||
+                        nestedRouteName === 'VideoDetail'
+                    ) {
+                        return null;
+                    }
 
-                        const routeName = activeRoute.name as keyof MainTabParamList;
+                    const routeName = activeRoute.name as keyof MainTabParamList;
 
-                        return (
-                            <FloatingTabBar
-                                {...props}
-                                blurTarget={blurTargets[routeName]}
-                                onSearchPress={() => {
-                                    props.navigation.dispatch(
-                                        CommonActions.navigate(
-                                            routeName,
-                                            { screen: 'Search' },
-                                        ),
-                                    );
-                                }}
-                                onTabSelectorRequest={handleTabSelectorRequest}
-                            />
-                        );
-                    }}
-                    screenOptions={{
-                        headerShown: false,
-                    }}
-                >
-                    <Tab.Screen
-                        name='HomeTab'
-                        component={HomeNavigator}
-                        options={{ title: '动态' }}
-                    />
-                    <Tab.Screen
-                        name='FavoritesTab'
-                        component={FavoritesNavigator}
-                        options={{ title: '收藏' }}
-                    />
-                    <Tab.Screen
-                        name='WatchLaterTab'
-                        component={WatchLaterNavigator}
-                        options={{ title: '稍后再看' }}
-                    />
-                </Tab.Navigator>
-            </TabSelectorRequestContext.Provider>
+                    return (
+                        <FloatingTabBar
+                            {...props}
+                            blurTarget={blurTargets[routeName]}
+                            onSearchPress={() => {
+                                props.navigation.dispatch(
+                                    CommonActions.navigate(
+                                        routeName,
+                                        { screen: 'Search' },
+                                    ),
+                                );
+                            }}
+                        />
+                    );
+                }}
+                screenOptions={{
+                    headerShown: false,
+                }}
+            >
+                <Tab.Screen
+                    name='HomeTab'
+                    component={HomeNavigator}
+                    options={{ title: '动态' }}
+                />
+                <Tab.Screen
+                    name='FavoritesTab'
+                    component={FavoritesNavigator}
+                    options={{ title: '收藏' }}
+                />
+                <Tab.Screen
+                    name='WatchLaterTab'
+                    component={WatchLaterNavigator}
+                    options={{ title: '稍后再看' }}
+                />
+            </Tab.Navigator>
         </BlurTargetsContext.Provider>
     );
 }
