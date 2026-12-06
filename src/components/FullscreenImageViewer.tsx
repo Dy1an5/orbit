@@ -37,6 +37,7 @@ type Props = {
     imageUrls: string[];
     initialIndex: number;
     onClose: () => void;
+    testID: string;
     visible: boolean;
 };
 
@@ -307,6 +308,7 @@ export default function FullscreenImageViewer({
     imageUrls,
     initialIndex,
     onClose,
+    testID,
     visible,
 }: Props) {
     const { width: previewWidth } = useWindowDimensions();
@@ -404,6 +406,7 @@ export default function FullscreenImageViewer({
                         }
                         showsHorizontalScrollIndicator={false}
                         style={styles.list}
+                        testID={testID}
                         updateCellsBatchingPeriod={50}
                         windowSize={3}
                     />

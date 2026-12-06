@@ -22,6 +22,7 @@ export default function AppButton({
     disabled = false,
     style,
     accessibilityState,
+    testID,
     ...pressableProps
 }: Props) {
     return (
@@ -39,6 +40,7 @@ export default function AppButton({
                 disabled && styles.disabled,
                 pressed && !disabled && styles.pressed,
             ]}
+            testID={testID}
         >
             <AppText color={colors.accentSolidText} variant='label'>
                 {title}

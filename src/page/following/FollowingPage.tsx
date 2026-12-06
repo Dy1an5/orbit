@@ -34,6 +34,7 @@ import {
     createVideoPlaybackTarget,
     type VideoPlaybackTarget,
 } from '@/page/video/videoPlaybackTarget';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { createGetErrorMessage } from '@/tool/errorMessage';
@@ -640,9 +641,11 @@ export default function FollowingPage({
                     authorName={item.author.name}
                     avatarUrl={item.author.avatarUrl}
                     contentText={item.contentText}
+                    dynamicId={item.dynamicId}
                     imageUrls={item.imageUrls}
                     onContentPress={() => onPicturePress(item)}
                     publishedTimeText={publishedTimeText}
+                    testID={`following.list.item.${anchorKey(item.dynamicId)}`}
                 />
             );
         }
@@ -654,6 +657,7 @@ export default function FollowingPage({
                 coverUrl={item.coverUrl}
                 onPress={() => onVideoPress(createVideoPlaybackTarget(item))}
                 publishedTimeText={publishedTimeText}
+                testID={`following.list.item.${anchorKey(item.bvid)}`}
                 title={item.title}
             />
         );
@@ -677,6 +681,7 @@ export default function FollowingPage({
                 <AppButton
                     onPress={() => void loadFirstPage(false)}
                     style={styles.actionButton}
+                    testID='following.status.button.reload'
                     title='重新加载'
                 />
             </View>
@@ -703,6 +708,7 @@ export default function FollowingPage({
                     <AppButton
                         onPress={retrySelectedGroupMembers}
                         style={styles.actionButton}
+                        testID='following.members.button.retry'
                         title='重试'
                     />
                 </View>
@@ -734,6 +740,7 @@ export default function FollowingPage({
                     <AppButton
                         onPress={continueLoadingDynamics}
                         style={styles.actionButton}
+                        testID='following.empty.button.retry'
                         title='重试'
                     />
                 </View>
@@ -753,6 +760,7 @@ export default function FollowingPage({
                     <AppButton
                         onPress={continueLoadingDynamics}
                         style={styles.actionButton}
+                        testID='following.empty.button.continue'
                         title='继续加载'
                     />
                 </View>
@@ -806,13 +814,16 @@ export default function FollowingPage({
                         value: null,
                         label: '全部',
                         accessibilityLabel: '全部关注动态',
+                        testID: 'following.filter.tab.all',
                     },
                     ...groups.map((group) => ({
                         value: group.tagId,
                         label: `${group.name}(${group.memberCount})`,
                         accessibilityLabel: `${group.name},${group.memberCount}位UP主`,
+                        testID: `following.filter.tab.${anchorKey(group.tagId)}`,
                     })),
                 ]}
+                retryTestID='following.filter.button.retry'
                 selectedValue={selectedTagId}
             />
 
@@ -843,6 +854,7 @@ export default function FollowingPage({
                                         accessibilityRole='button'
                                         onPress={continueLoadingDynamics}
                                         style={styles.footerRetryButton}
+                                        testID='following.footer.button.retry'
                                     >
                                         <AppText color={colors.accentForeground} variant='label'>
                                             重试
@@ -864,6 +876,7 @@ export default function FollowingPage({
                                     <AppButton
                                         onPress={continueLoadingDynamics}
                                         style={styles.actionButton}
+                                        testID='following.footer.button.continue'
                                         title='继续加载'
                                     />
                                 </>

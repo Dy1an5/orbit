@@ -14,6 +14,7 @@ import AppText from '@/components/AppText';
 import BilibiliImage from '@/components/BilibiliImage';
 import FullscreenImageViewer from '@/components/FullscreenImageViewer';
 import UserAvatar from '@/components/UserAvatar';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
@@ -23,11 +24,13 @@ const COLLAPSED_CONTENT_LINE_COUNT = 2;
 
 type Props = {
     contentText: string;
+    dynamicId: string;
     imageUrls: string[];
     avatarUrl: string;
     authorName: string;
     onContentPress: () => void;
     publishedTimeText: string;
+    testID: string;
 };
 
 function getPictureColumnCount(pictureCount: number): number {
@@ -48,11 +51,13 @@ function getPictureColumnCount(pictureCount: number): number {
 
 function FollowingPictureCard({
     contentText,
+    dynamicId,
     imageUrls,
     avatarUrl,
     authorName,
     onContentPress,
     publishedTimeText,
+    testID,
 }: Props) {
     const [pictureGridWidth, setPictureGridWidth] = useState(0);
     const [previewPictureIndex, setPreviewPictureIndex] = useState(0);
@@ -125,6 +130,7 @@ function FollowingPictureCard({
                     styles.card,
                     pressed && styles.cardPressed,
                 ]}
+                testID={testID}
             >
                 {hasContent ? (
                     <View
@@ -167,6 +173,7 @@ function FollowingPictureCard({
                                     styles.contentToggle,
                                     pressed && styles.contentTogglePressed,
                                 ]}
+                                testID={`following.card.button.expand-${anchorKey(dynamicId)}`}
                             >
                                 <AppText color={colors.accentForeground} variant='label'>
                                     {isContentExpanded ? '收起' : '展开'}
@@ -188,6 +195,7 @@ function FollowingPictureCard({
                         style={styles.pictureGrid}
                     >
                         {validImageUrls.map((imageUrl, index) => (
+                            // anchor-exempt: 图片格没有稳定短业务键, 序号被禁用; 预览容器由 following.viewer.sheet 覆盖
                             <Pressable
                                 accessibilityLabel={`查看图片,第${index + 1}张,共${validImageUrls.length}张`}
                                 accessibilityRole='button'
@@ -246,6 +254,7 @@ function FollowingPictureCard({
                 imageUrls={validImageUrls}
                 initialIndex={previewPictureIndex}
                 onClose={closePicturePreview}
+                testID={`following.viewer.sheet.${anchorKey(dynamicId)}`}
                 visible={isPreviewVisible}
             />
         </>

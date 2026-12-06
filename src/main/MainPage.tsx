@@ -12,6 +12,7 @@ export default function MainPage({ onLoginPress }: Props) {
         <View style={styles.page}>
             <AppButton
                 onPress={onLoginPress}
+                testID='shell.login.button'
                 title='登录'
             />
         </View>

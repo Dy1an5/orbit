@@ -32,6 +32,7 @@ import {
     createVideoPlaybackTarget,
     type VideoPlaybackTarget,
 } from '@/page/video/videoPlaybackTarget';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
@@ -218,6 +219,7 @@ export default function SearchPage() {
                     <AppButton
                         onPress={handleSubmit}
                         style={styles.retryButton}
+                        testID='search.status.button.retry'
                         title='重新搜索'
                     />
                 </>
@@ -256,6 +258,7 @@ export default function SearchPage() {
                         target: createVideoPlaybackTarget(item),
                     });
                 }}
+                testID={`search.list.item.${anchorKey(item.bvid)}`}
                 video={item}
             />
         </View>
@@ -274,6 +277,7 @@ export default function SearchPage() {
                     accessibilityRole='button'
                     onPress={() => navigation.goBack()}
                     style={styles.backButton}
+                    testID='search.header.button.back'
                 >
                     <MaterialIcons
                         color={colors.primaryText}
@@ -305,6 +309,7 @@ export default function SearchPage() {
                         <AppButton
                             onPress={() => void search(keyword, currentPage + 1, 'more')}
                             style={styles.footerRetry}
+                            testID='search.footer.button.retry'
                             title='重试'
                         />
                     </View>
@@ -338,6 +343,7 @@ export default function SearchPage() {
                         returnKeyType='search'
                         selectionColor={colors.accentForeground}
                         style={[typography.body, styles.input]}
+                        testID='search.composer.field'
                         value={query}
                     />
                     <Pressable
@@ -351,6 +357,7 @@ export default function SearchPage() {
                             !canSubmit && styles.sendButtonDisabled,
                             pressed && canSubmit && styles.sendButtonPressed,
                         ]}
+                        testID='search.composer.button.submit'
                     >
                         <MaterialIcons
                             color={colors.accentSolidText}

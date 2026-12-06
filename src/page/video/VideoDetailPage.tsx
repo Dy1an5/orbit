@@ -40,6 +40,7 @@ import VideoPlayer, {
     type FullscreenOrientation,
 } from '@/page/video/VideoPlayer';
 import type { VideoPlaybackTarget } from '@/page/video/videoPlaybackTarget';
+import { anchorKey } from '@/test/anchors';
 import { createGetErrorMessage } from '@/tool/errorMessage';
 import { isRequestCancelled } from '@/tool/requestCancellation';
 
@@ -312,8 +313,11 @@ export default function VideoDetailPage({ target }: Props) {
     const minimumContentHeight = windowHeight + collapseDistance;
     const fullscreenOrientation = getFullscreenOrientation(selectedPart);
     const detailTabs = [
-        '简介',
-        commentCount === null ? '评论' : `评论 ${formatCommentCount(commentCount)}`,
+        { label: '简介', testID: 'video.detail.tab.intro' },
+        {
+            label: commentCount === null ? '评论' : `评论 ${formatCommentCount(commentCount)}`,
+            testID: 'video.detail.tab.comments',
+        },
     ];
 
     useEffect(() => {
@@ -502,6 +506,7 @@ export default function VideoDetailPage({ target }: Props) {
                         <AppButton
                             onPress={() => setReloadKey((value) => value + 1)}
                             style={styles.actionButton}
+                            testID='video.detail.button.reload'
                             title='重新加载'
                         />
                     </View>
@@ -521,22 +526,23 @@ export default function VideoDetailPage({ target }: Props) {
                     detailTabsAnimatedStyle,
                 ]}
             >
-                {detailTabs.map((label, pageIndex) => {
+                {detailTabs.map((tab, pageIndex) => {
                     const isSelected = detailPageIndex === pageIndex;
 
                     return (
                         <Pressable
-                            key={pageIndex}
+                            key={tab.testID}
                             accessibilityRole='tab'
                             accessibilityState={{ selected: isSelected }}
                             onPress={() => scrollToDetailPage(pageIndex)}
                             style={styles.detailTab}
+                            testID={tab.testID}
                         >
                             <AppText
                                 color={isSelected ? colors.accentForeground : colors.mutedText}
                                 variant='titleSmall'
                             >
-                                {label}
+                                {tab.label}
                             </AppText>
                             {isSelected ? <View style={styles.detailTabIndicator} /> : null}
                         </Pressable>
@@ -607,6 +613,7 @@ export default function VideoDetailPage({ target }: Props) {
                                     styles.titleToggle,
                                     pressed && styles.titleTogglePressed,
                                 ]}
+                                testID='video.detail.button.title'
                             >
                                 <AppText color={colors.accentForeground} variant='label'>
                                     {isTitleExpanded ? '收起' : '展开'}
@@ -680,6 +687,7 @@ export default function VideoDetailPage({ target }: Props) {
                                             isSelected && styles.partButtonSelected,
                                             pressed && styles.partButtonPressed,
                                         ]}
+                                        testID={`video.parts.item.${anchorKey(part.cid)}`}
                                     >
                                         <AppText
                                             color={

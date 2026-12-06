@@ -35,6 +35,9 @@ jobs:
             - name: Run TypeScript type check
               run: corepack pnpm run typecheck
 
+            - name: Run anchor naming check
+              run: corepack pnpm run anchors:check
+
             - name: Generate Android project
               run: corepack pnpm exec expo prebuild --platform android --no-install
 

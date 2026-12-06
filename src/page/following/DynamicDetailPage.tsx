@@ -23,6 +23,7 @@ import {
     type FollowingPicture,
 } from '@/page/following/fetchFollowing';
 import VideoCommentsPanel from '@/page/video/VideoCommentsPanel';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
@@ -186,6 +187,7 @@ export default function DynamicDetailPage({ initialPicture }: Props) {
 
                 <View style={styles.pictureGrid}>
                     {imageUrls.map((imageUrl, index) => (
+                        // anchor-exempt: 图片格没有稳定短业务键, 序号被禁用; 预览容器由 following.detail.sheet 覆盖
                         <Pressable
                             accessibilityLabel={`查看图片,第${index + 1}张,共${imageUrls.length}张`}
                             accessibilityRole='button'
@@ -238,6 +240,7 @@ export default function DynamicDetailPage({ initialPicture }: Props) {
                         </AppText>
                         <AppButton
                             onPress={() => setReloadKey((currentKey) => currentKey + 1)}
+                            testID='following.detail.button.retry'
                             title='重试详情'
                         />
                     </View>
@@ -272,6 +275,7 @@ export default function DynamicDetailPage({ initialPicture }: Props) {
                 imageUrls={imageUrls}
                 initialIndex={previewPictureIndex}
                 onClose={() => setIsPreviewVisible(false)}
+                testID={`following.detail.sheet.${anchorKey(picture.dynamicId)}`}
                 visible={isPreviewVisible}
             />
         </View>

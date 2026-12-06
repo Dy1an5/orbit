@@ -174,6 +174,7 @@ export default function FloatingTabBar({
                                 styles.searchButton,
                                 pressed && styles.pressed,
                             ]}
+                            testID='navigation.tabbar.button.search'
                         >
                             <MaterialIcons
                                 color={colors.accentForeground}

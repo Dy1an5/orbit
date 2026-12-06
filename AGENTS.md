@@ -101,13 +101,27 @@
 
 ## 验证和完成标准
 
-- 代码能通过 `corepack pnpm exec tsc --noEmit`.
+- 代码能通过 `corepack pnpm exec tsc --noEmit` 和 `corepack pnpm anchors:check`.
 - 改动的路径实际跑过:纯 JS 看 Metro 和 logcat,原生或播放看真机.没有跑过的检查要明确说出来.
 - 新增或修改的接口解析至少有真实响应或可复现的样例验证.
 - 涉及登录,播放,原生能力或数据库迁移的改动,由用户在 Android 真机上确认.
 - 项目目前没有自动化测试.不要为了形式引入测试框架;需要回归验证时优先用 Metro,logcat 或可复现脚本.
 - 汇报中区分"已验证"和"未验证",不把编译通过当成功能可用.
 - 改动完成后再更新受影响的 README,AGENTS 或注释.
+
+## 测试锚点
+
+完整规范见 `docs/test-anchors.md`, 锚点常量和校验器在 `src/test/anchors.ts`, 守卫脚本是 `scripts/check-anchors.mjs`.
+
+- 新增或修改任何可交互控件 (`Pressable`, `Touchable*`, `Button`, `TextInput`, `Switch`, 带交互 prop 的 `View`/`ScrollView`, 带交互语义 `accessibilityRole` 的节点) 必须加 `testID`.
+- 锚点格式为 `module.function.control-type[.business-key]`, 导航页签例外为 `navigation.tab.<key>`. module 和 control-type 只能使用 `src/test/anchors.ts` 中的词表.
+- 列表项业务 key 必须使用真实业务 id 并经 `anchorKey(...)` 转小写, 禁止用数组下标, 序号, 文案, 标题或随机值作为选择器.
+- 共用组件通过已登记的锚点 prop 传完整字面量 id, 由组件内部绑到真实交互节点. 禁止在组件外层包一层带 `testID` 的 `View`, 禁止把 `testID` 传给非交互子元素或未登记锚点能力的组件.
+- 静态锚点全局唯一; 模板锚点的业务 id 由数据源保证唯一.
+- 无法加锚点的交互节点必须写 `// anchor-exempt: <理由>` 并登记到 `docs/test-anchors.md` 的豁免表.
+- 禁止为了迁就锚点修改 UI 文案, 布局, 样式或交互行为.
+- 新增 module 或 control-type 时, 先更新 `src/test/anchors.ts` 和规范文档, 再使用.
+- 提交前必须运行 `corepack pnpm anchors:check`; 新增或修改锚点后还要更新 `docs/test-anchors.md` 的锚点清单.
 
 ## 项目模块
 

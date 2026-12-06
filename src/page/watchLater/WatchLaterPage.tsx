@@ -24,6 +24,7 @@ import {
     createVideoPlaybackTarget,
     type VideoPlaybackTarget,
 } from '@/page/video/videoPlaybackTarget';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { createGetErrorMessage } from '@/tool/errorMessage';
@@ -215,6 +216,7 @@ export default function WatchLaterPage({
             onPress={() => onVideoPress(
                 createVideoPlaybackTarget(item, item.cid),
             )}
+            testID={`watchlater.list.item.${anchorKey(item.bvid)}`}
         />
     ), [onVideoPress]);
 
@@ -222,7 +224,9 @@ export default function WatchLaterPage({
         <VideoListSortToolbar
             ascending={ascending}
             ascendingLabel='最早添加'
+            ascendingTestID='watchlater.sort.button.asc'
             descendingLabel='最近添加'
+            descendingTestID='watchlater.sort.button.desc'
             onSortChange={selectSort}
             title={`稍后再看(${totalCount})`}
         />
@@ -251,6 +255,7 @@ export default function WatchLaterPage({
                     <AppButton
                         onPress={() => void loadVideoPage(1, false)}
                         style={styles.actionButton}
+                        testID='watchlater.list.button.reload'
                         title='重新加载'
                     />
                 </View>

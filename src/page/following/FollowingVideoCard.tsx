@@ -20,6 +20,7 @@ type Props = {
     authorName: string;
     publishedTimeText: string;
     onPress?: () => void;
+    testID: string;
 };
 
 function FollowingVideoCard({
@@ -29,6 +30,7 @@ function FollowingVideoCard({
     authorName,
     publishedTimeText,
     onPress,
+    testID,
 }: Props) {
     const { width: windowWidth } = useWindowDimensions();
     const coverWidth = Math.max(
@@ -45,6 +47,7 @@ function FollowingVideoCard({
                 styles.card,
                 pressed && styles.cardPressed,
             ]}
+            testID={testID}
         >
             <AppText numberOfLines={2} style={styles.title} variant='title'>
                 {title}

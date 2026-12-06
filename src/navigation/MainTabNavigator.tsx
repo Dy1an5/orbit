@@ -338,17 +338,26 @@ export default function MainTabNavigator() {
                 <Tab.Screen
                     name='HomeTab'
                     component={HomeNavigator}
-                    options={{ title: '动态' }}
+                    options={{
+                        title: '动态',
+                        tabBarButtonTestID: 'navigation.tab.home',
+                    }}
                 />
                 <Tab.Screen
                     name='FavoritesTab'
                     component={FavoritesNavigator}
-                    options={{ title: '收藏' }}
+                    options={{
+                        title: '收藏',
+                        tabBarButtonTestID: 'navigation.tab.favorites',
+                    }}
                 />
                 <Tab.Screen
                     name='WatchLaterTab'
                     component={WatchLaterNavigator}
-                    options={{ title: '稍后再看' }}
+                    options={{
+                        title: '稍后再看',
+                        tabBarButtonTestID: 'navigation.tab.watchlater',
+                    }}
                 />
             </Tab.Navigator>
         </BlurTargetsContext.Provider>

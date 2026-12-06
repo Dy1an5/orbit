@@ -44,6 +44,7 @@ import type {
     CollapsiblePageScrollHandle,
     CollapsiblePageScrollProps,
 } from '@/page/video/collapsibleVideoScroll';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
@@ -161,6 +162,7 @@ const CommentPictures = memo(function CommentPictures({
             ]}
         >
             {displayedPictures.map((picture, index) => (
+                // anchor-exempt: 评论图片没有稳定短业务键, 序号被禁用; 预览容器由 video.comments.sheet 覆盖
                 <Pressable
                     accessibilityLabel={`查看图片,第${index + 1}张,共${displayedPictures.length}张`}
                     accessibilityRole='button'
@@ -402,6 +404,7 @@ const CommentCard = memo(function CommentCard({
                                     styles.loadMoreButton,
                                     pressed && styles.pressed,
                                 ]}
+                                testID={`video.comments.button.more-${anchorKey(comment.id)}`}
                             >
                                 <AppText color={colors.accentForeground} variant='label'>
                                     {isLoading
@@ -427,6 +430,7 @@ const CommentCard = memo(function CommentCard({
                                     styles.loadMoreButton,
                                     pressed && styles.pressed,
                                 ]}
+                                testID={`video.comments.button.expand-${anchorKey(comment.id)}`}
                             >
                                 <AppText color={colors.accentForeground} variant='label'>
                                     {isPreviewTextExpanded ? '收起' : '展开全文'}
@@ -1065,6 +1069,7 @@ function VideoCommentsPanel({
                     <AppButton
                         onPress={() => void loadInitialPage(false)}
                         style={styles.retryButton}
+                        testID='video.comments.button.reload'
                         title='重新加载'
                     />
                 </View>
@@ -1159,6 +1164,7 @@ function VideoCommentsPanel({
                 imageUrls={picturePreview?.imageUrls ?? []}
                 initialIndex={picturePreview?.initialIndex ?? 0}
                 onClose={closePicturePreview}
+                testID='video.comments.sheet'
                 visible={picturePreview !== null}
             />
         </View>

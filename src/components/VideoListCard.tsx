@@ -29,6 +29,7 @@ type Props = {
     video: VideoListItem;
     metaText?: string;
     onPress: () => void;
+    testID: string;
 };
 
 function formatDuration(durationSeconds: number): string {
@@ -51,6 +52,7 @@ function VideoListCard({
     video,
     metaText,
     onPress,
+    testID,
 }: Props) {
     const duration = formatDuration(video.durationSeconds);
 
@@ -63,6 +65,7 @@ function VideoListCard({
                 styles.videoCard,
                 pressed && styles.videoCardPressed,
             ]}
+            testID={testID}
         >
             <View style={styles.coverContainer}>
                 <BilibiliImage

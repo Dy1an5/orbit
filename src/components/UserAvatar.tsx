@@ -15,6 +15,7 @@ type Props = {
     name?: string;
     size: number;
     style?: StyleProp<ViewStyle>;
+    testID?: string;
     transition?: number;
 };
 
@@ -23,6 +24,7 @@ export default function UserAvatar({
     name,
     size,
     style,
+    testID,
     transition,
 }: Props) {
     const [failedUri, setFailedUri] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export default function UserAvatar({
                     borderRadius: size / 2,
                 },
             ]}
+            testID={testID}
         >
             {shouldShowImage ? (
                 <BilibiliImage

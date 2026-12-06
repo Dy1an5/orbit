@@ -21,6 +21,7 @@ import {
     FollowedCollectionsRequestError,
     type FollowedCollection,
 } from '@/page/favorites/fetchFollowedCollections';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
@@ -70,9 +71,11 @@ function mergeCollections(
 function CollectionCard({
     collection,
     onPress,
+    testID,
 }: {
     collection: FollowedCollection;
     onPress: () => void;
+    testID: string;
 }) {
     return (
         <Pressable
@@ -83,6 +86,7 @@ function CollectionCard({
                 styles.collectionCard,
                 pressed && styles.collectionCardPressed,
             ]}
+            testID={testID}
         >
             <BilibiliImage
                 style={styles.cover}
@@ -239,6 +243,7 @@ export default function FollowedCollectionsPage({
         <CollectionCard
             collection={item}
             onPress={() => onCollectionPress(item)}
+            testID={`favorites.collections.item.${anchorKey(item.id)}`}
         />
     ), [onCollectionPress]);
 
@@ -260,6 +265,7 @@ export default function FollowedCollectionsPage({
                 <AppButton
                     onPress={() => void loadPage(1, 'initial')}
                     style={styles.actionButton}
+                    testID='favorites.collections.button.reload'
                     title='重新加载'
                 />
             </View>
@@ -303,6 +309,7 @@ export default function FollowedCollectionsPage({
                                         );
                                     }
                                 }}
+                                testID='favorites.collections.button.retry'
                                 title='重试'
                             />
                         </>

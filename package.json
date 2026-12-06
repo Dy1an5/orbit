@@ -8,6 +8,7 @@
         "dev": "expo start --dev-client",
         "start": "expo start",
         "typecheck": "tsc --noEmit",
+        "anchors:check": "node scripts/check-anchors.mjs",
         "android:build": "bash scripts/build-android.sh",
         "icons": "node scripts/render-icons.mjs"
     },

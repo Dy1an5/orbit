@@ -28,6 +28,7 @@ import {
     createVideoPlaybackTarget,
     type VideoPlaybackTarget,
 } from '@/page/video/videoPlaybackTarget';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { createGetErrorMessageWithResource } from '@/tool/errorMessage';
@@ -352,6 +353,7 @@ export default function FavoriteFoldersPage({
         <VideoListCard
             metaText={formatFavoritedTime(item.favoritedAt)}
             onPress={() => onVideoPress(createVideoPlaybackTarget(item))}
+            testID={`favorites.videos.item.${anchorKey(item.bvid)}`}
             video={item}
         />
     ), [onVideoPress]);
@@ -374,6 +376,7 @@ export default function FavoriteFoldersPage({
                 <AppButton
                     onPress={() => void initializeFavorites()}
                     style={styles.actionButton}
+                    testID='favorites.folders.button.reload'
                     title='重新加载'
                 />
             </View>
@@ -395,6 +398,7 @@ export default function FavoriteFoldersPage({
                     <AppButton
                         onPress={() => void loadVideoPage(selectedFolder, 1, 'initial')}
                         style={styles.actionButton}
+                        testID='favorites.videos.button.reload'
                         title='重新加载'
                     />
                 ) : null}
@@ -492,13 +496,16 @@ export default function FavoriteFoldersPage({
                         value: COLLECTIONS_OPTION_VALUE,
                         label: '合集',
                         accessibilityLabel: '已关注的合集',
+                        testID: 'favorites.filter.tab.collections',
                     },
                     ...folders.map((folder) => ({
                         value: folder.id,
                         label: `${folder.title}(${folder.mediaCount})`,
                         accessibilityLabel: `${folder.title},${folder.mediaCount}个视频`,
+                        testID: `favorites.filter.tab.${anchorKey(folder.id)}`,
                     })),
                 ]}
+                retryTestID='favorites.filter.button.retry'
                 selectedValue={selectedOptionValue}
             />
 

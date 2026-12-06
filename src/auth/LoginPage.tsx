@@ -66,6 +66,7 @@ export default function LoginPage({
                         accessibilityRole='button'
                         onPress={onCancel}
                         style={styles.backButton}
+                        testID='auth.login.button.back'
                     >
                         <AppText color={colors.accentForeground} variant='label'>
                             返回

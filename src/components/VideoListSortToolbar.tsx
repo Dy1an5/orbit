@@ -12,7 +12,9 @@ import { spacing } from '@/theme/spacing';
 type Props = {
     ascending: boolean;
     ascendingLabel: string;
+    ascendingTestID: string;
     descendingLabel: string;
+    descendingTestID: string;
     onSortChange: (ascending: boolean) => void;
     title: string;
 };
@@ -20,13 +22,15 @@ type Props = {
 export default function VideoListSortToolbar({
     ascending,
     ascendingLabel,
+    ascendingTestID,
     descendingLabel,
+    descendingTestID,
     onSortChange,
     title,
 }: Props) {
     const options = [
-        { ascending: false, label: descendingLabel },
-        { ascending: true, label: ascendingLabel },
+        { ascending: false, label: descendingLabel, testID: descendingTestID },
+        { ascending: true, label: ascendingLabel, testID: ascendingTestID },
     ];
 
     return (
@@ -52,6 +56,7 @@ export default function VideoListSortToolbar({
                                     isSelected && styles.selectedSortOption,
                                     pressed && styles.pressedOption,
                                 ]}
+                                testID={option.testID}
                             >
                                 <AppText
                                     color={isSelected ? colors.accentForeground : colors.secondaryText}

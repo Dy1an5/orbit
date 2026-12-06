@@ -17,6 +17,7 @@ export type SelectionOption<Value extends SelectionValue = SelectionValue> = {
     value: Value;
     label: string;
     accessibilityLabel: string;
+    testID: string;
 };
 
 type Props<Value extends SelectionValue> = {
@@ -26,6 +27,7 @@ type Props<Value extends SelectionValue> = {
     errorMessage: string | null;
     onSelect: (value: Value) => void;
     onRetry: () => void;
+    retryTestID: string;
 };
 
 export default function SelectionBar<Value extends SelectionValue>({
@@ -35,6 +37,7 @@ export default function SelectionBar<Value extends SelectionValue>({
     errorMessage,
     onSelect,
     onRetry,
+    retryTestID,
 }: Props<Value>) {
     return (
         <View style={styles.container}>
@@ -58,6 +61,7 @@ export default function SelectionBar<Value extends SelectionValue>({
                                 isSelected && styles.selectedOption,
                                 pressed && styles.pressedOption,
                             ]}
+                            testID={option.testID}
                         >
                             <AppText
                                 color={isSelected ? colors.accentForeground : colors.secondaryText}
@@ -90,7 +94,7 @@ export default function SelectionBar<Value extends SelectionValue>({
                     >
                         {errorMessage}
                     </AppText>
-                    <Pressable onPress={onRetry} style={styles.retryButton}>
+                    <Pressable onPress={onRetry} style={styles.retryButton} testID={retryTestID}>
                         <AppText color={colors.accentForeground} variant='label'>
                             重试
                         </AppText>

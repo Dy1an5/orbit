@@ -746,6 +746,7 @@ export default function VideoPlayer({
                             onResponderRelease={showProgressControls}
                             onStartShouldSetResponder={() => true}
                             style={styles.progressTouchArea}
+                            testID='video.player.scroll.progress'
                         >
                             <View style={styles.progressTrack}>
                                 <View
@@ -765,6 +766,7 @@ export default function VideoPlayer({
                                 styles.fullscreenButton,
                                 pressed && styles.fullscreenButtonPressed,
                             ]}
+                            testID='video.player.button.fullscreen'
                         >
                             <MaterialIcons
                                 color={colors.mediaForeground}

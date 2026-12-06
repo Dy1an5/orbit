@@ -28,6 +28,7 @@ import {
     createVideoPlaybackTarget,
     type VideoPlaybackTarget,
 } from '@/page/video/videoPlaybackTarget';
+import { anchorKey } from '@/test/anchors';
 import { colors } from '@/theme/colors';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
@@ -184,6 +185,7 @@ export default function FollowedCollectionDetailPage({
                 ...item,
                 author: collection.author,
             }))}
+            testID={`favorites.collectiondetail.item.${anchorKey(item.bvid)}`}
             video={{
                 ...item,
                 author: collection.author,
@@ -203,6 +205,7 @@ export default function FollowedCollectionDetailPage({
                         styles.backButton,
                         pressed && styles.pressed,
                     ]}
+                    testID='favorites.collectiondetail.button.back'
                 >
                     <MaterialIcons
                         color={colors.primaryText}
@@ -273,6 +276,7 @@ export default function FollowedCollectionDetailPage({
                     <AppButton
                         onPress={() => void loadDetail('initial')}
                         style={styles.actionButton}
+                        testID='favorites.collectiondetail.button.reload'
                         title='重新加载'
                     />
                 </View>
@@ -286,7 +290,9 @@ export default function FollowedCollectionDetailPage({
             <VideoListSortToolbar
                 ascending={ascending}
                 ascendingLabel='最早发布'
+                ascendingTestID='favorites.sort.button.asc'
                 descendingLabel='最近发布'
+                descendingTestID='favorites.sort.button.desc'
                 onSortChange={selectSort}
                 title={`合集视频(${collection.mediaCount})`}
             />
@@ -316,6 +322,7 @@ export default function FollowedCollectionDetailPage({
                         </AppText>
                         <AppButton
                             onPress={() => void refreshDetail()}
+                            testID='favorites.collectiondetail.button.retry'
                             title='重试'
                         />
                     </View>
