@@ -101,7 +101,7 @@
 
 ## 验证和完成标准
 
-- 代码能通过 `corepack pnpm exec tsc --noEmit` 和 `corepack pnpm anchors:check`.
+- 代码能通过 `corepack pnpm exec tsc --noEmit`, `corepack pnpm anchors:check` 和 `corepack pnpm anchors:selftest`.
 - 改动的路径实际跑过:纯 JS 看 Metro 和 logcat,原生或播放看真机.没有跑过的检查要明确说出来.
 - 新增或修改的接口解析至少有真实响应或可复现的样例验证.
 - 涉及登录,播放,原生能力或数据库迁移的改动,由用户在 Android 真机上确认.
@@ -121,7 +121,7 @@
 - 无法加锚点的交互节点必须写 `// anchor-exempt: <理由>` 并登记到 `docs/test-anchors.md` 的豁免表.
 - 禁止为了迁就锚点修改 UI 文案, 布局, 样式或交互行为.
 - 新增 module 或 control-type 时, 先更新 `src/test/anchors.ts` 和规范文档, 再使用.
-- 提交前必须运行 `corepack pnpm anchors:check`; 新增或修改锚点后还要更新 `docs/test-anchors.md` 的锚点清单.
+- 提交前必须运行 `corepack pnpm anchors:check` 和 `corepack pnpm anchors:selftest`; 新增或修改锚点后还要更新 `docs/test-anchors.md` 的锚点清单.
 
 ## 项目模块
 

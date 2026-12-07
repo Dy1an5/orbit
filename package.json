@@ -9,6 +9,7 @@
         "start": "expo start",
         "typecheck": "tsc --noEmit",
         "anchors:check": "node scripts/check-anchors.mjs",
+        "anchors:selftest": "node scripts/check-anchors.mjs --self-test",
         "android:build": "bash scripts/build-android.sh",
         "icons": "node scripts/render-icons.mjs"
     },

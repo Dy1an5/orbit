@@ -38,6 +38,9 @@ jobs:
             - name: Run anchor naming check
               run: corepack pnpm run anchors:check
 
+            - name: Run anchor guard self-test
+              run: corepack pnpm run anchors:selftest
+
             - name: Generate Android project
               run: corepack pnpm exec expo prebuild --platform android --no-install
 

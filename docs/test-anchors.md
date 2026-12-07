@@ -6,7 +6,7 @@
 
 覆盖范围:
 
-- `Pressable`, `TouchableOpacity`, `TouchableHighlight`, `Button`, `TextInput`, `Switch`.
+- `Pressable`, `TouchableOpacity`, `TouchableHighlight`, `TouchableWithoutFeedback`, `TouchableNativeFeedback`, `Button`, `TextInput`, `Switch`.
 - 带 `onPress`/`onPressIn`/`onLongPress`/`onChangeText`/`onValueChange`/`onSubmitEditing` 等交互 prop 的 `View`/`ScrollView`.
 - 带交互语义 `accessibilityRole` 的自定义 `View` (如 `adjustable`).
 - 已登记锚点能力的共用组件调用: `AppButton`, `VideoListCard`, `FollowingVideoCard`, `FollowingPictureCard`, `FullscreenImageViewer`, `VideoListSortToolbar`, `SelectionBar`.
@@ -102,11 +102,13 @@ video.parts.item.${anchorKey(part.cid)}
 search.button.back                 // 第三段 back 不是 control-type
 navigation.tab.watchLater          // 大写字母
 favorites.videos.item.BV1xx        // 原始 bvid 未转小写
-following.list.item.0              // 数组下标
+following.filter.tab.-10           // 负号开头, 必须先加稳定字母前缀
 following.list.item.${index}       // 数组下标
 search.composer.field.searchInput  // 五段
 search.text.搜索                    // 文案当 key
 ```
+
+> `following.list.item.0` 这类静态数字字面量不在此列为反例. 静态层面无法把数组下标和合法的数字业务 id (`folder.id`, `cid`, `comment.id`) 区分开, 详见"已知缺口".
 
 ## 动态业务 key
 
@@ -119,7 +121,9 @@ testID={`favorites.videos.item.${anchorKey(item.bvid)}`}
 - `bvid`, `dynamicId`, `cid`, 收藏夹 id, 合集 id, 分组 tagId, 评论 id 都可以作为业务 key.
 - `anchorKey()` 只做 `String(value).toLowerCase()`, 不修改原数据.
 - 守卫要求模板中的每个 `${...}` 都是 `anchorKey(<业务 id>)`; 直接写 `${item.bvid}` 会失败.
-- 守卫会拒绝 `anchorKey(index)`, `anchorKey(pageIndex)`, `anchorKey(item.length)` 等明显的下标/长度表达式.
+- `anchorKey()` 的实参必须是纯标识符, 属性访问 (`item.bvid`, `comment.id`) 或带稳定字母前缀的模板. 守卫会拒绝 `anchorKey(items[0])`, `anchorKey(String(index))`, `anchorKey(index + 1)`, `anchorKey(index)`, `anchorKey(pageIndex)`, `anchorKey(items.length)` 等写法.
+- 特殊分组 tagId 可能是 `0`, `-10`, `-2`. `0` 本身合法; `-10` / `-2` 以负号开头不合规. 统一加稳定字母前缀: `anchorKey(\`group${group.tagId}\`)` 生成 `group0` / `group-10` / `group-2`.
+- 模板必须以稳定字母前缀开头. 空前缀模板 `anchorKey(\`${group.tagId}\`)` 会被守卫拒绝, 自检有对应失败用例. 运行时若 `tagId` 为空或 `undefined`, 前缀模板仍会退化成 `group` / `groupundefined`; 静态守卫无法校验运行时值, 见"已知缺口".
 - 模板锚点的运行时唯一性由数据源保证; 如果同一列表可能出现重复业务 id, 需要在业务层先做去重.
 
 ## 共用组件锚点 API
@@ -169,7 +173,7 @@ testID={`favorites.videos.item.${anchorKey(item.bvid)}`}
 | 页面 | 控件 | 锚点 |
 | --- | --- | --- |
 | `FollowingPage` | 分组筛选全部 | `following.filter.tab.all` |
-| `FollowingPage` | 分组筛选项 | `following.filter.tab.${anchorKey(group.tagId)}` |
+| `FollowingPage` | 分组筛选项 | `following.filter.tab.group<tagId>` |
 | `FollowingPage` | 分组重试 | `following.filter.button.retry` |
 | `FollowingPage` | 首屏错误重新加载 | `following.status.button.reload` |
 | `FollowingPage` | 分组成员重试 | `following.members.button.retry` |
@@ -265,6 +269,7 @@ testID={`favorites.videos.item.${anchorKey(item.bvid)}`}
 
 ```bash
 corepack pnpm anchors:check
+corepack pnpm anchors:selftest
 ```
 
 实现: `scripts/check-anchors.mjs`, 使用已有 devDependency `typescript` 的 Compiler API 解析 TSX, 不引入新依赖.
@@ -275,15 +280,18 @@ corepack pnpm anchors:check
 2. 交互节点缺 `testID` 且没有 `// anchor-exempt: <理由>` 时报错.
 3. 静态 `testID`/`tabBarButtonTestID`/`*TestID` 值必须符合命名规范, 且静态值不能重复.
 4. 模板锚点前三段必须静态, 动态段必须是 `anchorKey(<业务 id>)`, business-key 不能含点.
-5. `testID` 必须绑在交互节点, 滚动列表或带 `accessibilityRole` 的节点上; 绑在纯 `View` 包装层会失败.
-6. 已登记共用组件的调用点必须传对应锚点 prop; `SelectionBar` 的每个选项必须有 `testID`.
-7. 锚点数组 (同时含 `label` 和 `testID` 的对象数组, 例如 `detailTabs`, 排序选项, 筛选选项) 的每个选项都必须有 `testID`; 页面里使用 `X.testID` 成员访问时必须存在这样的锚点数组.
-8. 不允许把 `testID` 传给未登记锚点能力的组件.
-9. `navigation.tab.*` 必须与 `NAVIGATION_TAB_ANCHOR_IDS` 完全一致; 缺少或新增未登记都会失败.
+5. `anchorKey()` 的实参按 AST 形态校验: 只允许纯标识符, 属性访问或带稳定字母前缀的模板; 拒绝元素访问 (`items[0]`), `String()`/`Number()`/`parseInt()`/`parseFloat()` 等调用, `+`/`-` 二元运算, `as` 断言, 非空断言 `!`, 方法调用 (`x.toString()`, `x.at(0)`), 以及 `index`/`idx`/`i`/`*Index`/`length` 等下标或长度名.
+6. `testID` 必须绑在交互节点, 滚动列表或带 `accessibilityRole` 的节点上; 绑在纯 `View` 包装层会失败.
+7. 已登记共用组件的调用点必须传对应锚点 prop; `SelectionBar` 的每个选项必须有 `testID`.
+8. 锚点数组 (同时含 `label` 和 `testID` 的对象数组, 例如 `detailTabs`, 排序选项, 筛选选项) 的每个选项都必须有 `testID`; 页面里使用 `X.testID` 成员访问时必须存在这样的锚点数组.
+9. 不允许把 `testID` 传给未登记锚点能力的组件.
+10. `navigation.tab.*` 必须与 `NAVIGATION_TAB_ANCHOR_IDS` 完全一致; 缺少或新增未登记都会失败.
 
 失败输出格式为 `文件:行 [错误码] 说明`, 退出码 1. 通过时输出静态锚点数, 模板锚点数和豁免数.
 
 `src/test/anchors.ts` 里 `ANCHOR_MODULES`/`ANCHOR_CONTROL_TYPES` 与 `ANCHOR_ID_SOURCE` 是两份需要同步维护的词表. 守卫启动时会用每个 module/control-type 生成样例 id 并跑正则, 任一处漏改会直接初始化失败.
+
+`anchors:selftest` 用内存中的临时源码字符串喂给同一套判定函数, 不向 `src/` 写探针文件. 共 25 个用例, 覆盖下标绕过, 空前缀模板, `at()`/`toString()` 方法调用, `pageIndex` 后缀, `as`/非空断言, 别名导入误报, 真实组件别名缺锚点 props, 条件 testID, wrapper 伪锚点, 锚点数组缺 testID, 两个 Touchable 宿主, 以及合法 `anchorKey(item.bvid)`/`anchorKey(comment.id)`/`anchorKey(item.at)`/静态锚点. 每个 fail 用例要求错误码集合精确一致, 每个 pass 用例同时断言记录到的静态锚点数和模板锚点数. 改动守卫判定时必须先让自检通过.
 
 ### 负向证明
 
@@ -302,6 +310,8 @@ corepack pnpm anchors:check
 - 删掉 `VideoDetailPage` 的 `detailTabs` 中任意一个 `testID`, 应出现 `anchor-array`.
 - 删掉 `MainTabNavigator` 的任意一个 `tabBarButtonTestID`, 应出现 `navigation-tab-missing`.
 
+`anchorKey` 下标绕过和宿主识别的永久回归用例在 `corepack pnpm anchors:selftest`, 其中 fail 用例覆盖 `anchorKey(items[0])`, `anchorKey(String(index))`, `anchorKey(index + 1)`, `anchorKey(index)`, `anchorKey(items.length)`, `anchorKey(items.at(0))`, `anchorKey(pageIndex)`, `anchorKey(item.bvid as string)`, `anchorKey(item.bvid!)`, `anchorKey(comment.id.toString())`, `anchorKey(\`${group.tagId}\`)`, 别名导入的 `VideoListSortToolbar` 缺 props, `TouchableWithoutFeedback` 缺 testID; pass 用例覆盖 `anchorKey(\`group${group.tagId}\`)`, `anchorKey(item.at)`, 以及带 testID 的 `TouchableNativeFeedback`/`TouchableWithoutFeedback`.
+
 ## 真机手测清单
 
 项目没有 E2E 框架; 用 development build + Metro 在 Android 真机上按下面清单验收. `testID` 在 Android 上映射为 `resource-id`, 可用 uiautomator 辅助核对:
@@ -317,7 +327,7 @@ grep -o 'resource-id="[^"]*"' window.xml | sort -u
 | 未登录壳层 | 打开应用 | `shell.login.button` 可见可点 |
 | 登录页 | 进入登录, 点返回 | `auth.login.button.back` 可点并返回 |
 | 底部导航 | 依次点三个页签和搜索 | `navigation.tab.home`, `navigation.tab.favorites`, `navigation.tab.watchlater`, `navigation.tabbar.button.search` |
-| 关注动态 | 切换分组筛选 | `following.filter.tab.all` 和 `following.filter.tab.<tagId>` |
+| 关注动态 | 切换分组筛选 | `following.filter.tab.all` 和 `following.filter.tab.group<tagId>` |
 | 关注动态 | 点图文卡展开正文, 点图片 | `following.list.item.<dynamicId>`, `following.card.button.expand-<dynamicId>`, `following.viewer.sheet.<dynamicId>` |
 | 关注动态 | 点视频卡 | `following.list.item.<bvid>` 进入视频详情 |
 | 动态详情 | 点重试和图片 | `following.detail.button.retry`, `following.detail.sheet.<dynamicId>` |
@@ -344,6 +354,12 @@ grep -o 'resource-id="[^"]*"' window.xml | sort -u
 - 图片缩略图因为缺少稳定短业务键, 使用 `anchor-exempt`; 只锚定打开后的查看器.
 - 模板锚点的运行时唯一性依赖接口数据; 守卫只能保证格式和模板写法, 不能证明业务 id 一定唯一.
 - `anchorKey()` 只做小写化. 如果两个业务 id 仅大小写不同, 生成的锚点会碰撞; 当前 B站 bvid 和各类数字 id 未观察到该情况, 若出现需要在业务层换用 hash 或加稳定前缀.
+- 静态数字字面量 key (例如 `testID='following.list.item.0'`) 在静态层面无法与合法的数字业务 id (`folder.id`, `cid`, `comment.id`) 区分, 守卫不拒绝; 下标禁令只在模板/动态段和 `anchorKey()` 实参上强制.
+- `anchorKey(\`group${group.tagId}\`)` 的静态前缀只保证格式. 运行时若 `group.tagId` 为空字符串或 `undefined`, 锚点会退化成 `following.filter.tab.group` / `following.filter.tab.groupundefined`, 守卫无法发现. 当前 `readFollowingTagId` 先经 `readPositiveId` 接受正整数 id (匹配 `^[1-9]\d*$` 的字符串或正的安全整数 number), 再接受 `'0'`, `'-10'`, `'-2'`; 其他值 (包括空字符串和 undefined) 返回 null, 对应分组会被 `parseFollowingGroup` 丢弃, 因此现有数据不会触发退化. 如果后续放宽 tagId 解析, 必须在业务层过滤空值或给默认前缀.
+- `anchorKey()` 实参中的 `as` 断言, 非空断言 `!` 和方法调用都会被形状校验拒绝. 需要时先把值落成局部变量再传入, 但局部变量是否来自 index 静态不可知, 仍靠代码审查.
+- 下标名识别只覆盖 `index`, `idx`, `i` 和 `*Index`; `position`, `n`, `page` 等自定义序号名不会命中, 需要审查把关.
+- `React.createElement(...)` 静态无法可靠追踪, 不纳入扫描; 新增代码统一使用 JSX.
+- spread 交互 prop (`<View {...handlers} />`) 静态不可解析, 属刻意接受的盲区; 需要锚点时请显式写 `testID`.
 - 守卫是静态扫描, 不能证明每个调用点的锚点语义正确; 它证明的是"有锚点, 格式正确, 绑在交互节点上".
 - 底部页签锚点通过 React Navigation 的 `tabBarButtonTestID` 转发. 守卫用 `NAVIGATION_TAB_ANCHOR_IDS` 做期望集合校验, 删除已登记页签的锚点会失败; 但新增页签时仍必须同时补 `tabBarButtonTestID` 并登记到 `NAVIGATION_TAB_ANCHOR_IDS`.
 - 组件内部 `testID={testID}` 的转发只校验"绑在交互节点上". 新增可选 `testID` 的交互组件时, 必须把它登记到 `scripts/check-anchors.mjs` 的 `REQUIRED_ANCHOR_COMPONENTS`, 否则调用点漏传不会被守卫发现.
@@ -354,5 +370,5 @@ grep -o 'resource-id="[^"]*"' window.xml | sort -u
 1. 先确定 module, function 和 control-type, 在本文档清单中登记.
 2. 交互节点直接加 `testID`; 共用组件通过已登记的锚点 prop 传入.
 3. 动态 key 使用 `anchorKey(<业务 id>)`, 禁止 index 和文案.
-4. 运行 `corepack pnpm exec tsc --noEmit` 和 `corepack pnpm anchors:check`.
+4. 运行 `corepack pnpm exec tsc --noEmit`, `corepack pnpm anchors:check` 和 `corepack pnpm anchors:selftest`.
 5. 更新本文档的锚点清单; 新增豁免时同步登记豁免表.

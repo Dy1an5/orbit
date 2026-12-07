@@ -820,7 +820,7 @@ export default function FollowingPage({
                         value: group.tagId,
                         label: `${group.name}(${group.memberCount})`,
                         accessibilityLabel: `${group.name},${group.memberCount}位UP主`,
-                        testID: `following.filter.tab.${anchorKey(group.tagId)}`,
+                        testID: `following.filter.tab.${anchorKey(`group${group.tagId}`)}`,
                     })),
                 ]}
                 retryTestID='following.filter.button.retry'

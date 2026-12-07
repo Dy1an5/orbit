@@ -12,6 +12,8 @@ const HOST_NAMES = new Set([
     'Pressable',
     'TouchableOpacity',
     'TouchableHighlight',
+    'TouchableWithoutFeedback',
+    'TouchableNativeFeedback',
     'Button',
     'TextInput',
     'Switch',
@@ -28,6 +30,8 @@ const INTERACTIVE_HOSTS = new Set([
     'Pressable',
     'TouchableOpacity',
     'TouchableHighlight',
+    'TouchableWithoutFeedback',
+    'TouchableNativeFeedback',
     'Button',
     'TextInput',
     'Switch',
@@ -93,13 +97,9 @@ const ANCHOR_COMPONENT_NAMES = new Set([
     ...OPTIONAL_ANCHOR_COMPONENTS,
 ]);
 
-const INDEX_LIKE_PATTERNS = [
-    /^(index|idx|i)$/i,
-    /Index$/,
-    /\.index$/i,
-    /\.length$/,
-    /\.at\(/,
-];
+const INDEX_LIKE_NAME_PATTERN = /^(index|idx|i)$/i;
+const INDEX_LIKE_SUFFIX_PATTERN = /Index$/i;
+const FORBIDDEN_PROPERTY_NAMES = new Set(['length']);
 
 function failSetup(message) {
     console.error(`锚点检查初始化失败: ${message}`);
@@ -489,10 +489,8 @@ function collectImports(sourceFile) {
                 continue;
             }
 
-            const componentName = moduleSpecifier.split('/').pop();
-
-            if (componentName && ANCHOR_COMPONENT_NAMES.has(componentName)) {
-                componentImports.set(localName, componentName);
+            if (ANCHOR_COMPONENT_NAMES.has(importedName)) {
+                componentImports.set(localName, importedName);
             }
         }
     }
@@ -617,10 +615,57 @@ function hasExemption(sourceFile, lines, node) {
     return null;
 }
 
-function hasIndexLikeExpression(expression) {
-    const text = expression.getText().trim();
+function isIndexLikeName(name) {
+    return INDEX_LIKE_NAME_PATTERN.test(name) || INDEX_LIKE_SUFFIX_PATTERN.test(name);
+}
 
-    return INDEX_LIKE_PATTERNS.some((pattern) => pattern.test(text));
+function unwrapParenthesizedExpression(node) {
+    let current = node;
+
+    while (ts.isParenthesizedExpression(current)) {
+        current = current.expression;
+    }
+
+    return current;
+}
+
+function isSafeBusinessKeyExpression(node) {
+    const expression = unwrapParenthesizedExpression(node);
+
+    if (ts.isIdentifier(expression)) {
+        return !isIndexLikeName(expression.text);
+    }
+
+    if (ts.isPropertyAccessExpression(expression)) {
+        if (isIndexLikeName(expression.name.text)) {
+            return false;
+        }
+
+        if (FORBIDDEN_PROPERTY_NAMES.has(expression.name.text)) {
+            return false;
+        }
+
+        return isSafeBusinessKeyExpression(expression.expression);
+    }
+
+    if (ts.isTemplateExpression(expression)) {
+        const headText = expression.head.text;
+
+        if (
+            headText.length === 0
+            || !/^[A-Za-z]/.test(headText)
+            || !/^[A-Za-z0-9_-]*$/.test(headText)
+        ) {
+            return false;
+        }
+
+        return expression.templateSpans.every((span) => (
+            /^[A-Za-z0-9_-]*$/.test(span.literal.text)
+            && isSafeBusinessKeyExpression(span.expression)
+        ));
+    }
+
+    return false;
 }
 
 function isAnchorKeyCall(expression) {
@@ -636,11 +681,11 @@ function isAnchorKeyCall(expression) {
         return false;
     }
 
-    return !hasIndexLikeExpression(expression.arguments[0]);
+    return isSafeBusinessKeyExpression(expression.arguments[0]);
 }
 
-function reportError(filePath, sourceFile, node, code, message) {
-    errors.push({
+function pushError(target, filePath, sourceFile, node, code, message) {
+    target.push({
         file: filePath,
         line: getLine(sourceFile, node),
         code,
@@ -648,9 +693,14 @@ function reportError(filePath, sourceFile, node, code, message) {
     });
 }
 
-function scanSourceFile(absolutePath) {
-    const filePath = relative(projectRoot, absolutePath).split(sep).join('/');
-    const text = readText(absolutePath);
+function scanSourceFile(absolutePath, options = {}) {
+    const filePath = options.filePath
+        ?? relative(projectRoot, absolutePath).split(sep).join('/');
+    const text = options.text ?? readText(absolutePath);
+    const errorTarget = options.errors ?? errors;
+    const staticTarget = options.staticAnchors ?? staticAnchors;
+    const templateTarget = options.templateAnchors ?? templateAnchors;
+    const exemptionTarget = options.exemptions ?? exemptions;
     const sourceFile = ts.createSourceFile(
         absolutePath,
         text,
@@ -664,8 +714,19 @@ function scanSourceFile(absolutePath) {
     const localComponents = collectLocalComponentNames(sourceFile);
     const anchorArrays = findAnchorArrays(sourceFile);
 
+    function reportError(filePathValue, sourceFileValue, node, code, message) {
+        pushError(
+            errorTarget,
+            filePathValue,
+            sourceFileValue,
+            node,
+            code,
+            message,
+        );
+    }
+
     function recordStaticAnchor(id, node) {
-        staticAnchors.push({
+        staticTarget.push({
             id,
             file: filePath,
             line: getLine(sourceFile, node),
@@ -756,7 +817,7 @@ function scanSourceFile(absolutePath) {
             }
         }
 
-        templateAnchors.push({
+        templateTarget.push({
             file: filePath,
             line: getLine(sourceFile, node),
         });
@@ -940,7 +1001,7 @@ function scanSourceFile(absolutePath) {
                 const exemption = hasExemption(sourceFile, lines, openingElement);
 
                 if (exemption) {
-                    exemptions.push({
+                    exemptionTarget.push({
                         file: filePath,
                         line: getLine(sourceFile, openingElement),
                         reason: typeof exemption === 'string' ? exemption : '',
@@ -1052,6 +1113,13 @@ function scanSourceFile(absolutePath) {
             }
         }
     }
+
+    return {
+        errors: errorTarget,
+        staticAnchors: staticTarget,
+        templateAnchors: templateTarget,
+        exemptions: exemptionTarget,
+    };
 }
 
 function reportDuplicateStaticAnchors() {
@@ -1116,39 +1184,418 @@ function reportNavigationTabAnchors() {
     }
 }
 
-const tsxFiles = listTsxFiles(srcRoot).sort();
+const SELF_TEST_IMPORTS = [
+    "import { Pressable, View } from 'react-native';",
+    "import { anchorKey } from '@/test/anchors';",
+    '',
+].join('\n');
 
-for (const filePath of tsxFiles) {
-    scannedFileCount += 1;
-    scanSourceFile(filePath);
+function buildTemplateSource(expression) {
+    return [
+        SELF_TEST_IMPORTS,
+        'export function Probe({ item, items, index, group, comment }: any) {',
+        '    return (',
+        '        <Pressable',
+        '            onPress={() => undefined}',
+        '            testID={`search.list.item.${' + expression + '}`}',
+        '        />',
+        '    );',
+        '}',
+        '',
+    ].join('\n');
 }
 
-reportDuplicateStaticAnchors();
-reportNavigationTabAnchors();
-
-errors.sort((first, second) => (
-    first.file.localeCompare(second.file) || first.line - second.line
-));
-
-for (const exemption of exemptions) {
-    console.log(`anchor-exempt ${exemption.file}:${exemption.line} ${exemption.reason}`);
+function buildStaticSource(testID) {
+    return [
+        SELF_TEST_IMPORTS,
+        'export function Probe() {',
+        '    return (',
+        '        <Pressable',
+        '            onPress={() => undefined}',
+        `            testID='${testID}'`,
+        '        />',
+        '    );',
+        '}',
+        '',
+    ].join('\n');
 }
 
-if (errors.length > 0) {
-    for (const error of errors) {
-        console.error(`${error.file}:${error.line} [${error.code}] ${error.message}`);
+function scanSelfTestSource(name, source) {
+    return scanSourceFile(`/virtual/${name}.tsx`, {
+        filePath: `self-test/${name}.tsx`,
+        text: source,
+        errors: [],
+        staticAnchors: [],
+        templateAnchors: [],
+        exemptions: [],
+    });
+}
+
+function normalizeMessageFragments(value) {
+    if (!value) {
+        return [];
     }
 
-    console.error(
-        `锚点检查失败: 扫描 ${scannedFileCount} 个 TSX 文件, `
-        + `${staticAnchors.length} 个静态锚点, ${templateAnchors.length} 个模板锚点, `
-        + `${exemptions.length} 处豁免, ${errors.length} 个错误.`,
-    );
-    process.exit(1);
+    return Array.isArray(value) ? value : [value];
 }
 
-console.log(
-    `锚点检查通过: 扫描 ${scannedFileCount} 个 TSX 文件, `
-    + `${staticAnchors.length} 个静态锚点, ${templateAnchors.length} 个模板锚点, `
-    + `${exemptions.length} 处豁免.`,
-);
+function runSelfTest() {
+    const conditionalSource = [
+        "import { Pressable } from 'react-native';",
+        'export function Probe({ flag }: any) {',
+        '    return (',
+        '        <Pressable',
+        '            onPress={() => undefined}',
+        "            testID={flag ? 'search.probe.button.a' : 'search.probe.button.b'}",
+        '        />',
+        '    );',
+        '}',
+        '',
+    ].join('\n');
+    const wrapperSource = [
+        "import { Pressable, View } from 'react-native';",
+        'export function Probe() {',
+        '    return (',
+        "        <View testID='search.probe.button.wrapper'>",
+        '            <Pressable onPress={() => undefined} />',
+        '        </View>',
+        '    );',
+        '}',
+        '',
+    ].join('\n');
+    const anchorArraySource = [
+        'const options = [',
+        "    { label: 'a', testID: 'search.probe.tab.a' },",
+        "    { label: 'b' },",
+        '];',
+        'export function Probe() { return null; }',
+        '',
+    ].join('\n');
+    const aliasWithoutTestIDSource = [
+        "import { SortOptionButton } from '@/components/VideoListSortToolbar';",
+        'export function Probe() {',
+        '    return <SortOptionButton onPress={() => undefined} />;',
+        '}',
+        '',
+    ].join('\n');
+    const aliasWithoutPropsSource = [
+        "import { SortOptionButton } from '@/components/VideoListSortToolbar';",
+        'export function Probe() {',
+        '    return <SortOptionButton />;',
+        '}',
+        '',
+    ].join('\n');
+    const aliasRealComponentSource = [
+        "import { VideoListSortToolbar as SortBar } from '@/components/VideoListSortToolbar';",
+        'export function Probe() {',
+        '    return <SortBar />;',
+        '}',
+        '',
+    ].join('\n');
+    const touchableWithoutFeedbackSource = [
+        "import { TouchableWithoutFeedback } from 'react-native';",
+        'export function Probe() {',
+        '    return <TouchableWithoutFeedback onPress={() => undefined} />;',
+        '}',
+        '',
+    ].join('\n');
+    const touchableWithoutFeedbackWithTestIDSource = [
+        "import { TouchableWithoutFeedback } from 'react-native';",
+        'export function Probe() {',
+        "    return <TouchableWithoutFeedback onPress={() => undefined} testID='search.probe.button.touchablewithout' />;",
+        '}',
+        '',
+    ].join('\n');
+    const touchableNativeFeedbackSource = [
+        "import { TouchableNativeFeedback } from 'react-native';",
+        'export function Probe() {',
+        "    return <TouchableNativeFeedback onPress={() => undefined} testID='search.probe.button.touchable' />;",
+        '}',
+        '',
+    ].join('\n');
+    const cases = [
+        {
+            name: 'anchorKey(items[0])',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(items[0])'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(String(index))',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(String(index))'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(index + 1)',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(index + 1)'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(index)',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(index)'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(items.length)',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(items.length)'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(items.at(0)) 方法调用',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(items.at(0))'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(pageIndex) 下标后缀',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(pageIndex)'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(item.bvid as string)',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(item.bvid as string)'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(item.bvid!) 非空断言',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(item.bvid!)'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(comment.id.toString()) 方法调用',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(comment.id.toString())'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: 'anchorKey(`${group.tagId}`) 空前缀模板',
+            expectation: 'fail',
+            source: buildTemplateSource('anchorKey(`${group.tagId}`)'),
+            expectedCodes: ['anchor-template'],
+        },
+        {
+            name: '别名导入无 testID',
+            expectation: 'fail',
+            source: aliasWithoutTestIDSource,
+            expectedCodes: ['anchor-missing'],
+            forbidMessage: 'ascendingTestID',
+        },
+        {
+            name: '真实组件别名导入缺锚点 props',
+            expectation: 'fail',
+            source: aliasRealComponentSource,
+            expectedCodes: ['anchor-missing', 'anchor-missing'],
+            requireMessage: ['VideoListSortToolbar', 'ascendingTestID', 'descendingTestID'],
+        },
+        {
+            name: '条件 testID',
+            expectation: 'fail',
+            source: conditionalSource,
+            expectedCodes: ['anchor-expression'],
+        },
+        {
+            name: 'wrapper View 挂 testID',
+            expectation: 'fail',
+            source: wrapperSource,
+            expectedCodes: ['anchor-binding', 'anchor-missing'],
+        },
+        {
+            name: '锚点数组缺 testID',
+            expectation: 'fail',
+            source: anchorArraySource,
+            expectedCodes: ['anchor-array'],
+        },
+        {
+            name: 'TouchableWithoutFeedback 缺 testID',
+            expectation: 'fail',
+            source: touchableWithoutFeedbackSource,
+            expectedCodes: ['anchor-missing'],
+            requireMessage: 'TouchableWithoutFeedback',
+        },
+        {
+            name: 'anchorKey(item.bvid)',
+            expectation: 'pass',
+            source: buildTemplateSource('anchorKey(item.bvid)'),
+            expectedCodes: [],
+            expectedTemplateAnchors: 1,
+        },
+        {
+            name: 'anchorKey(comment.id)',
+            expectation: 'pass',
+            source: buildTemplateSource('anchorKey(comment.id)'),
+            expectedCodes: [],
+            expectedTemplateAnchors: 1,
+        },
+        {
+            name: 'anchorKey(`group${group.tagId}`)',
+            expectation: 'pass',
+            source: buildTemplateSource('anchorKey(`group${group.tagId}`)'),
+            expectedCodes: [],
+            expectedTemplateAnchors: 1,
+        },
+        {
+            name: 'anchorKey(item.at) 普通字段',
+            expectation: 'pass',
+            source: buildTemplateSource('anchorKey(item.at)'),
+            expectedCodes: [],
+            expectedTemplateAnchors: 1,
+        },
+        {
+            name: '正常静态锚点',
+            expectation: 'pass',
+            source: buildStaticSource('search.probe.button.static'),
+            expectedCodes: [],
+            expectedStaticAnchors: 1,
+        },
+        {
+            name: '别名导入无 props',
+            expectation: 'pass',
+            source: aliasWithoutPropsSource,
+            expectedCodes: [],
+        },
+        {
+            name: 'TouchableNativeFeedback 带 testID',
+            expectation: 'pass',
+            source: touchableNativeFeedbackSource,
+            expectedCodes: [],
+            expectedStaticAnchors: 1,
+        },
+        {
+            name: 'TouchableWithoutFeedback 带 testID',
+            expectation: 'pass',
+            source: touchableWithoutFeedbackWithTestIDSource,
+            expectedCodes: [],
+            expectedStaticAnchors: 1,
+        },
+    ];
+    let failureCount = 0;
+
+    console.log('锚点守卫自检');
+
+    for (const testCase of cases) {
+        const result = scanSelfTestSource(testCase.name, testCase.source);
+        const actualCodes = result.errors.map((error) => error.code).sort();
+        const expectedCodes = [...testCase.expectedCodes].sort();
+        const codesMatch = actualCodes.length === expectedCodes.length
+            && actualCodes.every((code, index) => code === expectedCodes[index]);
+        const requiredFragments = normalizeMessageFragments(testCase.requireMessage);
+        const missingFragments = requiredFragments.filter((fragment) => (
+            !result.errors.some((error) => error.message.includes(fragment))
+        ));
+        const forbiddenFragments = normalizeMessageFragments(testCase.forbidMessage);
+        const presentForbiddenFragments = forbiddenFragments.filter((fragment) => (
+            result.errors.some((error) => error.message.includes(fragment))
+        ));
+        const expectedStaticAnchors = testCase.expectedStaticAnchors ?? 0;
+        const expectedTemplateAnchors = testCase.expectedTemplateAnchors ?? 0;
+        const anchorCountsMatch = testCase.expectation !== 'pass'
+            || (
+                result.staticAnchors.length === expectedStaticAnchors
+                && result.templateAnchors.length === expectedTemplateAnchors
+            );
+        const passed = codesMatch
+            && missingFragments.length === 0
+            && presentForbiddenFragments.length === 0
+            && anchorCountsMatch;
+        const detail = result.errors.length > 0
+            ? result.errors.map((error) => error.code).join(',')
+            : `no errors, static=${result.staticAnchors.length}, template=${result.templateAnchors.length}`;
+
+        console.log(
+            `${passed ? 'PASS' : 'FAIL'} [${testCase.expectation}] `
+            + `${testCase.name} -> ${detail}`,
+        );
+
+        if (passed) {
+            continue;
+        }
+
+        failureCount += 1;
+
+        for (const error of result.errors) {
+            console.error(
+                `  ${error.file}:${error.line} [${error.code}] ${error.message}`,
+            );
+        }
+
+        if (!codesMatch) {
+            console.error(
+                `  错误码不符: 期望 [${expectedCodes.join(',')}], 实际 [${actualCodes.join(',')}]`,
+            );
+        }
+
+        if (missingFragments.length > 0) {
+            console.error(`  缺少预期消息片段: ${missingFragments.join(',')}`);
+        }
+
+        if (presentForbiddenFragments.length > 0) {
+            console.error(`  不应出现消息片段: ${presentForbiddenFragments.join(',')}`);
+        }
+
+        if (!anchorCountsMatch) {
+            console.error(
+                `  锚点数量不符: static=${result.staticAnchors.length} (期望 ${expectedStaticAnchors}), `
+                + `template=${result.templateAnchors.length} (期望 ${expectedTemplateAnchors})`,
+            );
+        }
+    }
+
+    if (failureCount > 0) {
+        console.error(`自检失败: ${failureCount}/${cases.length} 个用例未通过.`);
+        process.exit(1);
+    }
+
+    console.log(`自检通过: ${cases.length}/${cases.length} 个用例.`);
+}
+
+function runRepositoryCheck() {
+    const tsxFiles = listTsxFiles(srcRoot).sort();
+
+    for (const filePath of tsxFiles) {
+        scannedFileCount += 1;
+        scanSourceFile(filePath);
+    }
+
+    reportDuplicateStaticAnchors();
+    reportNavigationTabAnchors();
+
+    errors.sort((first, second) => (
+        first.file.localeCompare(second.file) || first.line - second.line
+    ));
+
+    for (const exemption of exemptions) {
+        console.log(`anchor-exempt ${exemption.file}:${exemption.line} ${exemption.reason}`);
+    }
+
+    if (errors.length > 0) {
+        for (const error of errors) {
+            console.error(`${error.file}:${error.line} [${error.code}] ${error.message}`);
+        }
+
+        console.error(
+            `锚点检查失败: 扫描 ${scannedFileCount} 个 TSX 文件, `
+            + `${staticAnchors.length} 个静态锚点, ${templateAnchors.length} 个模板锚点, `
+            + `${exemptions.length} 处豁免, ${errors.length} 个错误.`,
+        );
+        process.exit(1);
+    }
+
+    console.log(
+        `锚点检查通过: 扫描 ${scannedFileCount} 个 TSX 文件, `
+        + `${staticAnchors.length} 个静态锚点, ${templateAnchors.length} 个模板锚点, `
+        + `${exemptions.length} 处豁免.`,
+    );
+}
+
+if (process.argv.includes('--self-test')) {
+    runSelfTest();
+} else {
+    runRepositoryCheck();
+}
