@@ -219,7 +219,7 @@ function lineOrNone(line) {
     return trimmed.length > 0 ? trimmed : '未找到';
 }
 
-function ensureForegroundTarget(action) {
+function readForegroundState() {
     ensureDevice();
 
     const windowOutput = adb(['shell', 'dumpsys', 'window']);
@@ -227,17 +227,58 @@ function ensureForegroundTarget(action) {
         .split(/\r?\n/)
         .find((line) => line.includes('mCurrentFocus='));
     const activityOutput = adb(['shell', 'dumpsys', 'activity', 'activities']);
+
+    return { focusLine, activityOutput };
+}
+
+function createForegroundAbortError(gate, actionLabel) {
+    return new CheckError(
+        `前台被外部应用占用: ${gate.focusPackage ?? gate.resumedPackage ?? '未知'}, 已中止以防误触`,
+        [
+            ...gate.offenders,
+            `目标包名: ${targetPackage}`,
+            `操作 ${actionLabel} 已取消; 请人工确认手机回到 orbit 后再重新运行.`,
+        ],
+    );
+}
+
+function resolveStepOutcome({ focusLine, activityOutput, step, anchorPresent }) {
+    const gate = evaluateForegroundGate({ focusLine, activityOutput });
+
+    if (!gate.ok) {
+        return {
+            outcome: 'abort',
+            error: createForegroundAbortError(gate, `步骤 ${describeStep(step)}`),
+        };
+    }
+
+    if (step.optional === true && anchorPresent === false) {
+        return { outcome: 'skip', reason: '锚点不在当前 orbit 界面' };
+    }
+
+    return { outcome: 'continue' };
+}
+
+function ensureStepForeground(step) {
+    const { focusLine, activityOutput } = readForegroundState();
+    const result = resolveStepOutcome({
+        focusLine,
+        activityOutput,
+        step,
+        anchorPresent: null,
+    });
+
+    if (result.outcome === 'abort') {
+        throw result.error;
+    }
+}
+
+function ensureForegroundTarget(action) {
+    const { focusLine, activityOutput } = readForegroundState();
     const result = evaluateForegroundGate({ focusLine, activityOutput });
 
     if (!result.ok) {
-        throw new CheckError(
-            `前台被外部应用占用: ${result.focusPackage ?? result.resumedPackage ?? '未知'}, 已中止以防误触`,
-            [
-                ...result.offenders,
-                `目标包名: ${targetPackage}`,
-                `操作 ${action} 已取消; 请人工确认手机回到 orbit 后再重新运行.`,
-            ],
-        );
+        throw createForegroundAbortError(result, action);
     }
 }
 
@@ -432,8 +473,56 @@ function runSelfTest() {
         console.error(`  期望: ["tabs"], 实际: ${JSON.stringify(selected)}`);
     }
 
+    const stepEnvironmentCases = [
+        {
+            name: '步骤环境: 外部应用前台 + optional assertSelected 必须中止',
+            focusLine:
+                '  mCurrentFocus=Window{fd9a1b6 u0 com.ss.android.ugc.aweme/com.ss.android.ugc.aweme.im.business.chat.root.ChatRoomActivity type=1 }',
+            activityOutput:
+                '  topResumedActivity=ActivityRecord{155276138 u0 com.ss.android.ugc.aweme/.im.business.chat.root.ChatRoomActivity t7953 d0}',
+            step: {
+                action: 'assertSelected',
+                id: 'following.filter.tab.group-10',
+                optional: true,
+            },
+            anchorPresent: false,
+            expectedOutcome: 'abort',
+        },
+        {
+            name: '步骤环境: orbit 前台 + optional 锚点不存在 仍跳过',
+            focusLine:
+                '  mCurrentFocus=Window{c7c9d14 u0 com.dylan.orbit/com.dylan.orbit.MainActivity type=1 }',
+            activityOutput:
+                '  topResumedActivity=ActivityRecord{240089806 u0 com.dylan.orbit/.MainActivity t7949 d0}',
+            step: {
+                action: 'assertSelected',
+                id: 'following.filter.tab.group-2',
+                optional: true,
+            },
+            anchorPresent: false,
+            expectedOutcome: 'skip',
+        },
+    ];
+
+    for (const testCase of stepEnvironmentCases) {
+        const result = resolveStepOutcome(testCase);
+
+        if (result.outcome === testCase.expectedOutcome) {
+            console.log(`PASS ${testCase.name}`);
+            continue;
+        }
+
+        failures += 1;
+        console.error(`FAIL ${testCase.name}`);
+        console.error(`  期望: ${testCase.expectedOutcome}, 实际: ${result.outcome}`);
+    }
+
     const totalCases =
-        cases.length + boundsCases.length + parseCases.length + selectionCases.length;
+        cases.length +
+        boundsCases.length +
+        parseCases.length +
+        selectionCases.length +
+        stepEnvironmentCases.length;
 
     if (failures > 0) {
         throw new CheckError(`自检失败: ${failures}/${totalCases}`);
@@ -1156,6 +1245,8 @@ async function precheckAnchorStep(step, timeoutMs, skippedIds) {
 }
 
 async function executeStep(flow, step, index, skippedIds) {
+    ensureStepForeground(step);
+
     const timeoutMs =
         step.timeoutMs !== undefined
             ? Number(step.timeoutMs)
@@ -1396,7 +1487,9 @@ async function commandRun(positional, options) {
     }
 
     if (summaries.some((summary) => summary.skipped.length > 0)) {
-        console.log('  说明: optional 步骤跳过表示当前界面没有对应锚点, 不代表流程失败.');
+        console.log(
+            '  提醒: skipped 只说明锚点不在当前 orbit 界面, 不代表流程失败; 若怀疑环境异常请重跑或看 dump.',
+        );
     }
 
     return null;
@@ -1632,7 +1725,7 @@ function printUsage() {
   assertSelected <id>                   断言 matched 节点中恰有一个 selected=true
   assertText <id> <text...>             断言节点 text 包含期望文本
   assertEnabled <id>                    断言节点 enabled=true
-  self-test                             前台包名校验与 bounds 判定的内存自检 (不访问设备)
+  self-test                             前台包名校验, bounds 判定, 参数解析, 流程选择与步骤环境的内存自检 (不访问设备)
 
 id 以 * 结尾表示前缀匹配 (例如 following.list.item.*), tap/input 不支持前缀.
 运行前请启动 Metro, 用 adb reverse tcp:8081 tcp:8081 转发端口, 并在手机上打开 orbit.

@@ -33,7 +33,8 @@
 ## 安全前置
 
 - 冒烟前把手机置于勿扰模式, 关闭或收起通知横幅, 保持解锁和屏幕常亮, 不要与他人共用这台手机.
-- 执行器在每次 `tap` / `input` / `swipe` 前都会读取前台包名 (`mCurrentFocus` 和 `topResumedActivity`). 只要不是 `com.dylan.orbit`, 立即中止整个 run, 非零退出并保存截图; 不会自动重试, 也不会等待通知消失.
+- 执行器在**每一步** (含断言, `waitFor`, `dump`) 开始时, 以及每次 `tap` / `input` / `swipe` 前, 都会读取前台包名 (`mCurrentFocus` 和 `topResumedActivity`). 只要不是 `com.dylan.orbit`, 立即中止整个 run, 非零退出并保存截图; 不会自动重试, 也不会等待通知消失.
+- 前台校验失败**不会**降级为 optional 跳过. 跳过只允许用于"锚点确实不在当前 orbit 界面"这一种语义, 不代表手机环境正常.
 - 中止后由人确认手机回到 orbit 再重新运行. 执行器不会替人决定是否继续.
 - 动机: 2026-12-07 真机冒烟时, 一次筛选条点击命中了外部应用弹层, 前台被其他应用占据. 因此加入前台包名硬闸, 把"点到别人应用"变成显式中止.
 
@@ -69,7 +70,7 @@ corepack pnpm device:list             # 打印当前界面所有 resource-id
 | `node scripts/device-check.mjs assertSelected <id>` | 断言匹配节点中恰有一个 `selected="true"` |
 | `node scripts/device-check.mjs assertText <id> <text...>` | 断言节点 `text` 包含期望文本 |
 | `node scripts/device-check.mjs assertEnabled <id>` | 断言节点 `enabled="true"` |
-| `node scripts/device-check.mjs self-test` | 前台包名校验, bounds 判定, 参数解析与流程选择的内存自检, 不访问设备 |
+| `node scripts/device-check.mjs self-test` | 前台包名校验, bounds 判定, 参数解析, 流程选择与步骤环境的内存自检, 不访问设备 |
 
 `id` 以 `*` 结尾表示前缀匹配, 例如 `following.list.item.*` 可以匹配运行时生成的 `following.list.item.bv1xxxx`. `tap` 和 `input` 需要唯一节点, 不支持前缀匹配.
 
@@ -120,13 +121,15 @@ corepack pnpm device:list             # 打印当前界面所有 resource-id
 | `direction` | `swipe` | `up`, `down`, `left`, `right` |
 | `distance` / `duration` | `swipe` | 可选, 滑动距离和时长 |
 | `timeoutMs` | `waitFor`, `waitGone`, optional 步骤的预检查 | 可选, 等待超时; 非 optional 默认 8000ms. 非 optional 的 `tap`/`assert*`/`input`/`swipe`/`dump` 不使用该字段 |
-| `optional` | 除 `dump` 外 | 目标锚点不在当前界面时跳过并记录. `tap`/`input`/`assert*` 会先轮询至 `timeoutMs` (默认 2500ms); optional `swipe` 只做一次快照; optional `assertNotExists` 忽略该字段 |
+| `optional` | 除 `dump` 外 | 目标锚点不在当前 orbit 界面时跳过并记录, 不代表手机环境正常. `tap`/`input`/`assert*` 会先轮询至 `timeoutMs` (默认 2500ms); optional `swipe` 只做一次快照; optional `assertNotExists` 忽略该字段 |
 | `note` | 全部 | 可选, 运行前打印的说明 |
 | `name` | `dump` | 可选, 产物文件名前缀, 默认 `dump` |
 
 行为约定:
 
 - `tap` 只点击, 不等待页面稳定; 点击后应紧跟 `waitFor` 或断言, 由轮询处理异步加载.
+- 前台硬闸覆盖每一步 (含断言, `waitFor`, `dump`); 任何步骤遇到非目标前台都会中止整个 run, 不会降级为 optional 跳过.
+- `optional` 仅表示该锚点不在当前 orbit 界面, 不代表手机环境正常. 存在 skipped 时 exit 0 仍会打印提醒, skipped 不能作为环境正常的证据.
 - 列表项断言 (例如 `waitFor following.list.item.*`) 只证明当前视口存在匹配项, 不证明列表已按新分组或排序刷新; 切换分组后旧列表可能仍在, 该断言可能立即通过.
 - `group0` / `group-10` 保持 optional; 分组接口失败时表现为 optional 跳过, 分组接口正确性不在冒烟覆盖范围.
 - 同一流程里某个 `optional` 锚点确认不存在后, 后续指向同一 id 的 precheck 类动作和 optional swipe 会直接跳过, 不重复等待; optional `waitFor` / `waitGone` 仍按各自超时等待.
@@ -176,6 +179,7 @@ artifacts/<run-id>/
 - **瞬时状态**: `uiautomator dump` 有数百毫秒开销, 转瞬即逝的 toast, 加载态或动画可能抓不到.
 - **非前台界面**: 只覆盖当前前台可见界面和已挂载的页面, 不覆盖后台, 其他应用或系统弹窗.
 - **不占焦点的通知横幅**: 前台包名校验只能看到焦点窗口和顶部 Activity, 不占焦点的通知横幅仍可能拦截点击; 冒烟前应开启勿扰.
+- **步骤执行期间的环境变化**: 前台硬闸在每一步开始时执行. 步骤执行期间被外部应用抢占, 可能表现为等待超时或 optional 跳过; 怀疑环境异常时看 dump 或重跑.
 - **数据归属**: 列表项断言只证明当前视口存在可见项, 不证明列表已按新分组或排序刷新. 切换分组后旧列表可能仍在, `waitFor following.list.item.*` 可能立即通过. 业务正确性仍由用户真机验收.
 - **分组接口正确性**: group0 / group-10 保持 optional. 分组接口失败时表现为 optional 跳过, 不在冒烟覆盖范围, 不能作为分组功能正常的证据.
 
