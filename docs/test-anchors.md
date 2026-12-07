@@ -123,6 +123,7 @@ testID={`favorites.videos.item.${anchorKey(item.bvid)}`}
 - 守卫要求模板中的每个 `${...}` 都是 `anchorKey(<业务 id>)`; 直接写 `${item.bvid}` 会失败.
 - `anchorKey()` 的实参必须是纯标识符, 属性访问 (`item.bvid`, `comment.id`) 或带稳定字母前缀的模板. 守卫会拒绝 `anchorKey(items[0])`, `anchorKey(String(index))`, `anchorKey(index + 1)`, `anchorKey(index)`, `anchorKey(pageIndex)`, `anchorKey(items.length)` 等写法.
 - 特殊分组 tagId 可能是 `0`, `-10`, `-2`. `0` 本身合法; `-10` / `-2` 以负号开头不合规. 统一加稳定字母前缀: `anchorKey(\`group${group.tagId}\`)` 生成 `group0` / `group-10` / `group-2`.
+- 2026-12-07 真机实测: 实际分组形态为 `all`, `group0` (tagId 0), `group-10` (tagId -10, 负号需要空前缀) 和较大正整数 tagId 的自定义分组 (`group<tagId>`); `group-2` 未出现. 代码推断的 `-2` 分组不代表真实数据一定存在. 自定义分组 id 随账号数据变化, 冒烟配置不要写死.
 - 模板必须以稳定字母前缀开头. 空前缀模板 `anchorKey(\`${group.tagId}\`)` 会被守卫拒绝, 自检有对应失败用例. 运行时若 `tagId` 为空或 `undefined`, 前缀模板仍会退化成 `group` / `groupundefined`; 静态守卫无法校验运行时值, 见"已知缺口".
 - 模板锚点的运行时唯一性由数据源保证; 如果同一列表可能出现重复业务 id, 需要在业务层先做去重.
 
@@ -173,7 +174,9 @@ testID={`favorites.videos.item.${anchorKey(item.bvid)}`}
 | 页面 | 控件 | 锚点 |
 | --- | --- | --- |
 | `FollowingPage` | 分组筛选全部 | `following.filter.tab.all` |
-| `FollowingPage` | 分组筛选项 | `following.filter.tab.group<tagId>` |
+| `FollowingPage` | 默认分组筛选 | `following.filter.tab.group0` |
+| `FollowingPage` | 特别关注筛选 | `following.filter.tab.group-10` |
+| `FollowingPage` | 自定义分组筛选 (真机实测形态, 具体 id 随账号数据变化) | `following.filter.tab.group<tagId>` |
 | `FollowingPage` | 分组重试 | `following.filter.button.retry` |
 | `FollowingPage` | 首屏错误重新加载 | `following.status.button.reload` |
 | `FollowingPage` | 分组成员重试 | `following.members.button.retry` |
@@ -187,6 +190,8 @@ testID={`favorites.videos.item.${anchorKey(item.bvid)}`}
 | `FollowingPictureCard` | 图片查看器 | `following.viewer.sheet.${anchorKey(dynamicId)}` |
 | `DynamicDetailPage` | 详情重试 | `following.detail.button.retry` |
 | `DynamicDetailPage` | 图片查看器 | `following.detail.sheet.${anchorKey(picture.dynamicId)}` |
+
+> 2026-12-07 真机实测: 实际出现 `following.filter.tab.all`, `following.filter.tab.group0` (tagId 0), `following.filter.tab.group-10` (tagId -10, 负号需要空前缀), 以及较大正整数 tagId 的自定义分组, 形如 `following.filter.tab.group<tagId>`; 具体 id 随账号数据变化, 不在文档中记录. 此前按代码推断写入冒烟配置的 `following.filter.tab.group-2` 在真机上不存在, 已从冒烟流程删除; 通用前缀模板仍可生成 `group-2`, 但真机当前未出现.
 
 ### favorites
 

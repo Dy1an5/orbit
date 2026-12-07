@@ -1,0 +1,154 @@
+{
+    "description": "orbit 锚点级真机冒烟流程. 运行前请启动 Metro 并在手机上打开 orbit development build, 详见 docs/device-testing.md.",
+    "flows": [
+        {
+            "name": "tabs",
+            "title": "流程 A: 页签切换",
+            "steps": [
+                {
+                    "action": "waitFor",
+                    "id": "navigation.tab.home",
+                    "timeoutMs": 15000,
+                    "note": "确认开发构建已启动, 底部页签可见"
+                },
+                {
+                    "action": "tap",
+                    "id": "navigation.tab.favorites",
+                    "note": "切到收藏页签"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "favorites.filter.tab.collections",
+                    "timeoutMs": 15000,
+                    "note": "收藏页筛选条出现, 证明页面已切换"
+                },
+                {
+                    "action": "assertSelected",
+                    "id": "navigation.tab.favorites",
+                    "note": "收藏页签应为选中态"
+                },
+                {
+                    "action": "tap",
+                    "id": "navigation.tab.home",
+                    "note": "切回动态页签"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "following.filter.tab.all",
+                    "timeoutMs": 15000,
+                    "note": "关注页筛选条可见, 证明已回到动态页"
+                },
+                {
+                    "action": "assertSelected",
+                    "id": "navigation.tab.home",
+                    "note": "动态页签应为选中态"
+                }
+            ]
+        },
+        {
+            "name": "following-groups",
+            "title": "流程 B: 关注分组筛选",
+            "steps": [
+                {
+                    "action": "waitFor",
+                    "id": "navigation.tab.home",
+                    "timeoutMs": 15000,
+                    "note": "确认从底部页签可见的根页面开始"
+                },
+                {
+                    "action": "tap",
+                    "id": "navigation.tab.home",
+                    "note": "确保停在动态页"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "following.filter.tab.all",
+                    "timeoutMs": 15000,
+                    "note": "等待关注分组筛选条"
+                },
+                {
+                    "action": "tap",
+                    "id": "following.filter.tab.all",
+                    "note": "重置到全部分组, 保证流程可重复运行"
+                },
+                {
+                    "action": "assertSelected",
+                    "id": "following.filter.tab.all",
+                    "note": "默认应选中全部"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "following.list.item.*",
+                    "timeoutMs": 15000,
+                    "note": "全部动态列表已有内容"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "following.filter.tab.group0",
+                    "timeoutMs": 3000,
+                    "optional": true,
+                    "note": "默认分组存在才继续, 不存在则跳过"
+                },
+                {
+                    "action": "tap",
+                    "id": "following.filter.tab.group0",
+                    "optional": true,
+                    "note": "切到默认分组"
+                },
+                {
+                    "action": "assertSelected",
+                    "id": "following.filter.tab.group0",
+                    "optional": true,
+                    "note": "默认分组应为选中态"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "following.list.item.*",
+                    "timeoutMs": 15000,
+                    "note": "当前视口仍存在列表项 (不证明已按分组刷新)"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "following.filter.tab.group-10",
+                    "timeoutMs": 3000,
+                    "optional": true,
+                    "note": "特别关注分组存在才继续, 不存在则跳过"
+                },
+                {
+                    "action": "tap",
+                    "id": "following.filter.tab.group-10",
+                    "optional": true,
+                    "note": "切到特别关注分组"
+                },
+                {
+                    "action": "assertSelected",
+                    "id": "following.filter.tab.group-10",
+                    "optional": true,
+                    "note": "特别关注分组应为选中态"
+                },
+                {
+                    "action": "waitFor",
+                    "id": "following.list.item.*",
+                    "timeoutMs": 15000,
+                    "optional": true,
+                    "note": "特别关注分组可能没有动态, 只做可见性检查"
+                },
+                {
+                    "action": "tap",
+                    "id": "following.filter.tab.all",
+                    "note": "切回全部"
+                },
+                {
+                    "action": "assertSelected",
+                    "id": "following.filter.tab.all",
+                    "note": "全部应为选中态"
+                },
+                {
+                    "action": "dump",
+                    "name": "final",
+                    "note": "留存分组筛选结束时的界面快照"
+                }
+            ]
+        }
+    ]
+}

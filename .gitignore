@@ -22,6 +22,7 @@ formyself
 *.log
 dist/
 *.tsbuildinfo
+artifacts/
 
 # 系统文件
 .DS_Store

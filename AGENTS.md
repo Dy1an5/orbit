@@ -103,9 +103,10 @@
 
 - 代码能通过 `corepack pnpm exec tsc --noEmit`, `corepack pnpm anchors:check` 和 `corepack pnpm anchors:selftest`.
 - 改动的路径实际跑过:纯 JS 看 Metro 和 logcat,原生或播放看真机.没有跑过的检查要明确说出来.
+- 改交互控件后可运行 `corepack pnpm device:smoke` 做锚点级真机冒烟(前提:已装 development build,Metro 运行中,手机连接开发服务).它只验证锚点定位和交互状态,不替代截图视觉验收,不替代用户在真机上的功能验收;能力边界见 `docs/device-testing.md`.
 - 新增或修改的接口解析至少有真实响应或可复现的样例验证.
 - 涉及登录,播放,原生能力或数据库迁移的改动,由用户在 Android 真机上确认.
-- 项目目前没有自动化测试.不要为了形式引入测试框架;需要回归验证时优先用 Metro,logcat 或可复现脚本.
+- 项目目前没有不依赖真机的应用级自动化测试.不要为了形式引入测试框架;锚点级真机冒烟用 `corepack pnpm device:smoke`,其余回归验证优先用 Metro,logcat 或可复现脚本.
 - 汇报中区分"已验证"和"未验证",不把编译通过当成功能可用.
 - 改动完成后再更新受影响的 README,AGENTS 或注释.
 
