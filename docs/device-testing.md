@@ -20,13 +20,29 @@
     corepack pnpm dev
     ```
 
-4. 转发端口 (端口不是 8081 时换成 Metro 实际端口):
+4. 转发端口并用 dev client 深链拉起 orbit (见下节):
 
     ```bash
-    adb reverse tcp:8081 tcp:8081
+    corepack pnpm device:launch
     ```
 
-5. 在手机上打开 orbit, 连接该开发服务, 并保持登录状态. 运行流程 B 时请停留在底部页签可见的根页面 (冷启动后的动态页即可); 嵌套页面不显示底部页签.
+5. 保持登录状态. 运行流程 B 时请停留在底部页签可见的根页面 (冷启动后的动态页即可); 嵌套页面不显示底部页签.
+
+### dev build 的启动前提
+
+`am start -n com.dylan.orbit/.MainActivity` 在 dev build 下只会打开 expo-dev-client 的 `DevLauncherActivity`(开发服务器列表页), 不会自动连接 Metro. 要连接必须用 dev client 深链:
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d "exp+orbit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081" com.dylan.orbit
+```
+
+`corepack pnpm device:launch` 已封装 `adb reverse tcp:8081 tcp:8081` 和上面的深链, 可重复执行; 它会在 orbit 回到前台后提示运行 `device:smoke`.
+
+首次加载可能较慢, 用锚点确认页面已就绪 (2026-12-08 本轮真机实测 4919ms):
+
+```bash
+node scripts/device-check.mjs waitFor navigation.tab.home --timeout 120000
+```
 
 前置自检会检查 `adb` 是否存在, 以及 `adb devices` 是否恰好一台 `device`; 不满足时给出中文提示并以非零码退出.
 
@@ -43,6 +59,7 @@
 ## 快速开始
 
 ```bash
+corepack pnpm device:launch           # 转发 8081 并用深链拉起 orbit (Metro 需已启动)
 corepack pnpm device:smoke            # 依次运行全部流程
 corepack pnpm device:smoke -- tabs    # 只跑流程 A
 corepack pnpm device:list             # 打印当前界面所有 resource-id
@@ -57,6 +74,7 @@ corepack pnpm device:list             # 打印当前界面所有 resource-id
 | 命令 | 作用 |
 | --- | --- |
 | `node scripts/device-check.mjs run [流程名...] [--config <path>]` | 运行步骤表, 可按流程名过滤 |
+| `node scripts/device-check.mjs launch` | `adb reverse` 8081 并用 dev client 深链拉起 orbit, 可重复执行 |
 | `node scripts/device-check.mjs list` | 打印当前界面全部 `resource-id`, 人工排查用 |
 | `node scripts/device-check.mjs dump [--step <name>]` | 保存当前 XML 到 `artifacts/<run-id>/<name>-dump.xml` |
 | `node scripts/device-check.mjs tap <id>` | 按锚点点击 |
@@ -70,13 +88,13 @@ corepack pnpm device:list             # 打印当前界面所有 resource-id
 | `node scripts/device-check.mjs assertSelected <id>` | 断言匹配节点中恰有一个 `selected="true"` |
 | `node scripts/device-check.mjs assertText <id> <text...>` | 断言节点 `text` 包含期望文本 |
 | `node scripts/device-check.mjs assertEnabled <id>` | 断言节点 `enabled="true"` |
-| `node scripts/device-check.mjs self-test` | 前台包名校验, bounds 判定, 参数解析, 流程选择与步骤环境的内存自检, 不访问设备 |
+| `node scripts/device-check.mjs self-test` | 前台包名校验, bounds 判定, 参数解析, 流程选择, 启动深链与步骤环境的内存自检, 不访问设备 |
 
 `id` 以 `*` 结尾表示前缀匹配, 例如 `following.list.item.*` 可以匹配运行时生成的 `following.list.item.bv1xxxx`. `tap` 和 `input` 需要唯一节点, 不支持前缀匹配.
 
-`swipe` 不传 `--distance` 时: 从屏幕中心滑动取屏幕短边的 35%, 从锚点滑动取节点高度或宽度的 60% (最少 200px). 需要精确滚动时显式传 `--distance`; 也可以传 `--duration` 控制速度. `swipe <id>` 若匹配多个节点, 从第一个匹配节点起滑; 需要唯一节点时请使用完整 id.
+`swipe` 不传 `--distance` 时: 从屏幕中心滑动取屏幕短边的 35%, 从锚点滑动取节点高度或宽度的 60% (最少 200px). 需要精确滚动时显式传 `--distance`; 也可以传 `--duration` 控制速度. `swipe <id>` 若匹配多个节点, 从第一个匹配节点起滑; 需要唯一节点时请使用完整 id. 命令成功只证明滑动事件已发出 (输出会带起止坐标), 不证明列表内容实际滚动或滚动位置.
 
-`input` 通过 `adb shell input text` 输入, 只可靠支持 ASCII; 空格会自动转成 `%s`. 中文输入需要额外输入法方案, 当前不支持. 执行器会先点击锚点, 轮询 `focused="true"` 后再输入, 避免键盘动画期间丢字. 如果可输入节点自身不暴露 `focused` (例如焦点被包装层持有), `input` 会明确失败; 当前冒烟流程没有使用 `input`. 部分设备在键盘弹出后会把 `mCurrentFocus` 指向输入法包名, 第二次前台校验会中止; `input` 路径尚未真机验证.
+`input` 通过 `adb shell input text` 输入, 只可靠支持 ASCII; 空格会自动转成 `%s`. 中文输入需要额外输入法方案, 当前不支持. 执行器会先点击锚点, 轮询 `focused="true"` 后再输入, 避免键盘动画期间丢字. 如果可输入节点自身不暴露 `focused` (例如焦点被包装层持有), `input` 会明确失败; 当前冒烟流程没有使用 `input`. 部分设备在键盘弹出后会把 `mCurrentFocus` 指向输入法包名, 第二次前台校验会中止. 2026-12-08 已在真机验证 ASCII `hello` 输入成功, 且 `assertText` 确认文本落入; 中文和长文本仍未验证.
 
 ## 步骤表怎么写
 
@@ -172,10 +190,10 @@ artifacts/<run-id>/
 - **WebView 登录页内部元素**: WebView 内容默认不出现在 `uiautomator dump` 中. 只能断言 WebView 外层的壳层锚点, 不能操作网页内部输入框和按钮.
 - **`FlatList` 虚拟化屏外项**: 未进入视口的列表项不会出现在 dump 里. 必须先 `swipe` 让目标进入视口再断言, 断言结果只代表当前视口.
 - **Reanimated 动画中间态**: dump 是某一帧的快照, 不能断言动画过程, 只能断言动画结束后的稳定状态.
-- **滚动位置**: 没有稳定的锚点 API 可以断言 offset. 只能通过当前可见项间接判断, 不保证精确位置.
+- **滚动位置**: 没有稳定的锚点 API 可以断言 offset. `swipe` 成功只证明事件已发出 (输出带起止坐标), 不证明列表内容实际滚动或滚动位置; 只能通过当前可见项间接判断, 不保证精确位置.
 - **"界面对不对"**: 锚点断言只证明控件存在, 状态或文本符合预期, 不验证控件是否真的可点击, 不判断布局, 配色, 视觉层级和文案是否正确. 这些永远需要人或视觉模型看截图.
 - **选中态**: `assertSelected` 依赖组件设置 `accessibilityState={{ selected }}`. 没有设置选中语义的控件无法断言, 只能断言存在或文本.
-- **输入**: 只可靠支持 ASCII; 中文和复杂字符不保证.
+- **输入**: 只可靠支持 ASCII; 中文和复杂字符不保证. ASCII 输入已在真机验证, 中文和长文本仍未验证.
 - **瞬时状态**: `uiautomator dump` 有数百毫秒开销, 转瞬即逝的 toast, 加载态或动画可能抓不到.
 - **非前台界面**: 只覆盖当前前台可见界面和已挂载的页面, 不覆盖后台, 其他应用或系统弹窗.
 - **不占焦点的通知横幅**: 前台包名校验只能看到焦点窗口和顶部 Activity, 不占焦点的通知横幅仍可能拦截点击; 冒烟前应开启勿扰.
@@ -193,6 +211,8 @@ GitHub Actions 没有真机, 项目也不使用模拟器. 冒烟依赖已安装�
 | --- | --- |
 | `没有检测到已连接的 Android 设备` | 检查 USB, USB 调试和 `adb devices` 状态 |
 | `设备 ... 当前状态是 unauthorized` | 在手机上允许 USB 调试授权 |
+| `am start` 后停在开发服务器列表页 | dev build 不会自动连 Metro; 用 `corepack pnpm device:launch` 或深链重新拉起 |
+| 搜索页按一次返回仍在原页 | 第一次 BACK 只收起软键盘, 页面仍在搜索页; 需要第二次 BACK. 复位后 `waitFor` 超时 (exit 1) 属于该返回层级的预期行为, 不是执行器缺陷 |
 | 锚点等待超时 | 先 `device:list` 看真实 id; 再看失败 dump 里是否页面还没加载完; 必要时调大 `timeoutMs` |
 | `uiautomator dump 失败` | 确认手机已解锁, 屏幕点亮, 没有其他 uiautomator 进程 |
 | 点击没反应 | `tap` 只按坐标发送事件, 不校验 `clickable`; 先用 `assertEnabled` 排查, 再人工确认锚点是否绑在真实交互节点上 |

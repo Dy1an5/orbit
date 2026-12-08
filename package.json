@@ -11,6 +11,7 @@
         "anchors:check": "node scripts/check-anchors.mjs",
         "anchors:selftest": "node scripts/check-anchors.mjs --self-test",
         "device:smoke": "node scripts/device-check.mjs run",
+        "device:launch": "node scripts/device-check.mjs launch",
         "device:list": "node scripts/device-check.mjs list",
         "android:build": "bash scripts/build-android.sh",
         "icons": "node scripts/render-icons.mjs"

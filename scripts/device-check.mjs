@@ -16,6 +16,7 @@ const focusTimeoutMs = 2000;
 const focusPollIntervalMs = 200;
 const screenshotMaxBuffer = 64 * 1024 * 1024;
 const targetPackage = 'com.dylan.orbit';
+const metroPort = 8081;
 
 const runId = createRunId();
 const runDir = join(artifactsRoot, runId);
@@ -69,6 +70,13 @@ function relativePath(path) {
     const result = relative(projectRoot, path);
 
     return result.startsWith('..') ? path : result;
+}
+
+// dev build 直接启动 MainActivity 只会停在 DevLauncher 列表页, 必须用这个 scheme 才能把 Metro 地址交给 dev client.
+function createDevClientUrl(port = metroPort) {
+    return `exp+orbit://expo-development-client/?url=${encodeURIComponent(
+        `http://localhost:${port}`,
+    )}`;
 }
 
 function adb(args) {
@@ -282,6 +290,26 @@ function ensureForegroundTarget(action) {
     }
 }
 
+async function waitForForegroundTarget(action, timeoutMs = defaultTimeoutMs) {
+    const deadline = Date.now() + timeoutMs;
+
+    for (;;) {
+        const { focusLine, activityOutput } = readForegroundState();
+        const result = evaluateForegroundGate({ focusLine, activityOutput });
+
+        if (result.ok) {
+            return result;
+        }
+
+        if (Date.now() >= deadline) {
+            throw createForegroundAbortError(result, action);
+        }
+
+        // am start 是异步的, 等系统完成切换后再用同一套前台包名校验, 避免把启动瞬间的 launcher 误判为被占用.
+        await sleep(pollIntervalMs);
+    }
+}
+
 function runSelfTest() {
     const cases = [
         {
@@ -473,6 +501,31 @@ function runSelfTest() {
         console.error(`  期望: ["tabs"], 实际: ${JSON.stringify(selected)}`);
     }
 
+    const launchCases = [
+        {
+            name: '启动深链: 默认端口',
+            actual: createDevClientUrl(),
+            expected: 'exp+orbit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081',
+        },
+        {
+            name: '启动深链: 自定义端口',
+            actual: createDevClientUrl(9100),
+            expected: 'exp+orbit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A9100',
+        },
+    ];
+
+    for (const testCase of launchCases) {
+        if (testCase.actual === testCase.expected) {
+            console.log(`PASS ${testCase.name}`);
+            continue;
+        }
+
+        failures += 1;
+        console.error(`FAIL ${testCase.name}`);
+        console.error(`  期望: ${testCase.expected}`);
+        console.error(`  实际: ${testCase.actual}`);
+    }
+
     const stepEnvironmentCases = [
         {
             name: '步骤环境: 外部应用前台 + optional assertSelected 必须中止',
@@ -522,6 +575,7 @@ function runSelfTest() {
         boundsCases.length +
         parseCases.length +
         selectionCases.length +
+        launchCases.length +
         stepEnvironmentCases.length;
 
     if (failures > 0) {
@@ -1526,6 +1580,29 @@ async function commandList() {
     return `共 ${ids.length} 个 resource-id`;
 }
 
+async function commandLaunch() {
+    ensureDevice();
+
+    adb(['reverse', `tcp:${metroPort}`, `tcp:${metroPort}`]);
+    adb([
+        'shell',
+        'am',
+        'start',
+        '-a',
+        'android.intent.action.VIEW',
+        '-d',
+        createDevClientUrl(),
+        targetPackage,
+    ]);
+
+    await waitForForegroundTarget('launch');
+
+    console.log('✓ 已通过 dev client 深链拉起 orbit, Metro 端口转发已完成');
+    console.log('接下来可运行 corepack pnpm device:smoke');
+
+    return null;
+}
+
 async function commandTap(id) {
     const snapshot = await takeSnapshot();
     const node = requireSingleNode(id, snapshot);
@@ -1712,6 +1789,7 @@ function printUsage() {
 
 命令:
   run [流程名...] [--config <path>]     运行 scripts/device-smoke.json 中的流程
+  launch                                转发 8081 并用 dev client 深链拉起 orbit, 连接本机 Metro
   list                                  打印当前界面全部 resource-id
   dump [--step <name>]                  保存当前界面 XML 到 artifacts/<run-id>/<name>-dump.xml
   tap <id>                              按锚点点击
@@ -1725,10 +1803,10 @@ function printUsage() {
   assertSelected <id>                   断言 matched 节点中恰有一个 selected=true
   assertText <id> <text...>             断言节点 text 包含期望文本
   assertEnabled <id>                    断言节点 enabled=true
-  self-test                             前台包名校验, bounds 判定, 参数解析, 流程选择与步骤环境的内存自检 (不访问设备)
+  self-test                             前台包名校验, bounds 判定, 参数解析, 流程选择, 启动深链与步骤环境的内存自检 (不访问设备)
 
 id 以 * 结尾表示前缀匹配 (例如 following.list.item.*), tap/input 不支持前缀.
-运行前请启动 Metro, 用 adb reverse tcp:8081 tcp:8081 转发端口, 并在手机上打开 orbit.
+运行前请先启动 Metro, 再执行 corepack pnpm device:launch 完成端口转发并用 dev client 深链连接 orbit.
 每次 tap/input/swipe 前都会校验前台包名, 不是 com.dylan.orbit 时立即中止.`);
 }
 
@@ -1749,6 +1827,8 @@ async function main() {
     switch (command) {
         case 'run':
             return runCommand('run', null, () => commandRun(positional, options));
+        case 'launch':
+            return runCommand('launch', null, commandLaunch);
         case 'list':
             return runCommand('list', null, commandList);
         case 'dump':
